@@ -34,6 +34,10 @@ export const ModuloProvider = ({ children, user }) => {
           // localStorage venga de una sesión anterior.
           const fresco = user.modulos.find(m => m.id === modulo.id);
           setModuloActivo(fresco || user.modulos[0]);
+          // Si el guardado ya no está asignado, se guarda el que sí se usa:
+          // las peticiones leen el módulo de localStorage, y uno viejo hacía
+          // que el servidor respondiera "sin acceso" en cada recarga.
+          if (!fresco) localStorage.setItem('moduloActivo', JSON.stringify(user.modulos[0]));
         } else {
           setModuloActivo(user.modulos[0]);
         }

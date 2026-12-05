@@ -29,6 +29,7 @@ import RelojAjedrez from './components/juegos/RelojAjedrez';
 import AnotadorCartas from './components/juegos/AnotadorCartas';
 import TiroAlBlanco from './components/juegos/TiroAlBlanco';
 import api from './services/api';
+import { leer, guardar, borrar } from './utils/almacen';
 import './App.css';
 
 function App() {
@@ -36,17 +37,17 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const userData = localStorage.getItem('user');
+    const token = leer('token');
+    const userData = leer('user');
     
     if (token && userData) {
       try {
         setUser(JSON.parse(userData));
       } catch (error) {
         console.error('Error cargando usuario:', error);
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('moduloActivo');
+        borrar('token');
+        borrar('user');
+        borrar('moduloActivo');
       }
     }
     setLoading(false);
@@ -54,12 +55,12 @@ function App() {
 
   const login = (userData, token) => {
     setUser(userData);
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userData));
+    guardar('token', token);
+    guardar('user', JSON.stringify(userData));
     
     // Si el usuario tiene módulos, seleccionar el primero automáticamente
     if (userData.modulos && userData.modulos.length > 0) {
-      localStorage.setItem('moduloActivo', JSON.stringify(userData.modulos[0]));
+      guardar('moduloActivo', JSON.stringify(userData.modulos[0]));
     }
   };
 
@@ -72,7 +73,7 @@ function App() {
         if (!prev) return prev;
         if (JSON.stringify(prev.permisos || {}) === JSON.stringify(res.data.permisos)) return prev;
         const actualizado = { ...prev, permisos: res.data.permisos };
-        localStorage.setItem('user', JSON.stringify(actualizado));
+        guardar('user', JSON.stringify(actualizado));
         return actualizado;
       });
     } catch {
@@ -82,14 +83,14 @@ function App() {
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('moduloActivo');
+    borrar('token');
+    borrar('user');
+    borrar('moduloActivo');
     // carrito/cliente son datos de la sesión de venta en curso: si no se
     // limpian, el siguiente usuario que inicie sesión en este navegador ve
     // el carrito y los datos de cliente del usuario anterior.
-    localStorage.removeItem('carrito');
-    localStorage.removeItem('cliente');
+    borrar('carrito');
+    borrar('cliente');
   };
 
   if (loading) {

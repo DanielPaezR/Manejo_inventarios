@@ -1,5 +1,32 @@
 const jwt = require('jsonwebtoken');
+const { Pool } = require('pg');
 const { JWT_SECRET } = require('../config/jwtSecret');
+
+// Las sesiones duran 30 días (para no pedir el login a cada rato en el
+// celular). Para que un usuario desactivado no siga entrando con un token
+// viejo, se revisa que siga activo; el resultado se guarda 1 minuto.
+const poolAuth = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false },
+  max: 3,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000
+});
+const activosCache = new Map(); // id -> { activo, hasta }
+const usuarioActivo = async (id) => {
+  const guardado = activosCache.get(id);
+  if (guardado && guardado.hasta > Date.now()) return guardado.activo;
+  try {
+    const { rows } = await poolAuth.query('SELECT activo FROM usuarios WHERE id = $1', [id]);
+    const activo = rows[0]?.activo === true;
+    activosCache.set(id, { activo, hasta: Date.now() + 60 * 1000 });
+    if (activosCache.size > 5000) activosCache.clear();
+    return activo;
+  } catch {
+    // Si la base no responde, no se saca a nadie por eso.
+    return true;
+  }
+};
 
 /**
  * Middleware de autenticación JWT
@@ -13,9 +40,14 @@ const authenticateToken = (req, res, next) => {
     return res.status(401).json({ error: 'Token requerido' });
   }
 
-  jwt.verify(token, JWT_SECRET, (err, user) => {
+  jwt.verify(token, JWT_SECRET, async (err, user) => {
+    // 401 = la sesión no sirve (el frontend vuelve al login). Los 403 quedan
+    // solo para "no tienes permiso", que no deben cerrar la sesión.
     if (err) {
-      return res.status(403).json({ error: 'Token inválido o expirado' });
+      return res.status(401).json({ error: 'Token inválido o expirado' });
+    }
+    if (!(await usuarioActivo(user.id))) {
+      return res.status(401).json({ error: 'Tu usuario está desactivado' });
     }
     req.user = user;
     next();
