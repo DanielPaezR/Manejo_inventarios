@@ -2,6 +2,8 @@
 // Movidas desde server.js (secciones: RUTAS DE USUARIOS).
 // Reciben ctx con lo que server.js prepara (app, pool, middlewares, helpers)
 // y lo que exportan los grupos registrados antes; devuelven lo que otros usan.
+const { olvidarUsuario } = require('../middleware/auth');
+
 module.exports = function registrarRutas(ctx) {
   const {
     bcrypt, authenticateToken, requireSuperAdmin, planes, app, pool
@@ -21,7 +23,7 @@ module.exports = function registrarRutas(ctx) {
       // sin ambigüedad; el FILTER evita que un usuario sin módulos quede
       // como [null] en vez de [].
       const result = await pool.query(
-        `SELECT u.id, u.nombre, u.email, u.rol, u.activo,
+        `SELECT u.id, u.nombre, u.email, u.rol, u.activo, u.fecha_creacion,
               COALESCE(
                 json_agg(json_build_object('id', m.id, 'nombre', m.nombre)) FILTER (WHERE m.id IS NOT NULL),
                 '[]'
@@ -93,6 +95,47 @@ module.exports = function registrarRutas(ctx) {
     }
   });
 
+  // Editar un usuario de un negocio: nombre, correo, rol y, si se escribe,
+  // una contraseña nueva. El correo es con lo que se inicia sesión, así que
+  // no puede repetirse con otro usuario activo de ningún negocio.
+  app.put('/api/usuarios/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!/^\d+$/.test(id)) return res.status(404).json({ error: 'Usuario no encontrado' });
+      const { rows: [actual] } = await pool.query('SELECT id, rol, negocio_id FROM usuarios WHERE id = $1 AND activo = true', [id]);
+      if (!actual) return res.status(404).json({ error: 'Usuario no encontrado' });
+      if (actual.rol === 'super_admin') return res.status(400).json({ error: 'Los super administradores no se editan desde aquí' });
+
+      const nombre = String(req.body?.nombre || '').trim();
+      const email = String(req.body?.email || '').trim();
+      const rol = req.body?.rol;
+      const password = req.body?.password ? String(req.body.password) : '';
+      if (nombre.length < 2) return res.status(400).json({ error: 'Escribe el nombre' });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'El correo no es válido' });
+      if (!['admin', 'trabajador'].includes(rol)) return res.status(400).json({ error: 'Rol inválido' });
+      if (password && password.length < 6) return res.status(400).json({ error: 'La contraseña nueva debe tener al menos 6 caracteres' });
+
+      const { rows: repetido } = await pool.query(
+        'SELECT id FROM usuarios WHERE lower(email) = lower($1) AND activo = true AND id <> $2', [email, id]);
+      if (repetido.length) return res.status(400).json({ error: 'Ese correo ya lo usa otro usuario' });
+
+      const valores = [nombre, email, rol, id];
+      let extra = '';
+      if (password) {
+        valores.push(await bcrypt.hash(password, 10));
+        extra = ', password = $5';
+      }
+      const { rows: [u] } = await pool.query(
+        `UPDATE usuarios SET nombre = $1, email = $2, rol = $3${extra} WHERE id = $4
+         RETURNING id, nombre, email, rol, activo, fecha_creacion`, valores);
+      olvidarUsuario(id);
+      res.json(u);
+    } catch (error) {
+      console.error('Error editando usuario:', error);
+      res.status(500).json({ error: 'Error interno del servidor' });
+    }
+  });
+
   app.delete('/api/usuarios/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
     try {
       const { id } = req.params;
@@ -112,6 +155,7 @@ module.exports = function registrarRutas(ctx) {
 
       await pool.query('UPDATE usuarios SET activo = false WHERE id = $1', [id]);
       await pool.query('DELETE FROM usuario_modulos WHERE usuario_id = $1', [id]);
+      olvidarUsuario(id);
 
       res.json({ message: 'Usuario eliminado correctamente' });
     } catch (error) {

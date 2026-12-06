@@ -4,7 +4,9 @@ const { JWT_SECRET } = require('../config/jwtSecret');
 
 // Las sesiones duran 30 días (para no pedir el login a cada rato en el
 // celular). Para que un usuario desactivado no siga entrando con un token
-// viejo, se revisa que siga activo; el resultado se guarda 1 minuto.
+// viejo, se revisa que siga activo, y se toma su rol actual de la base (si
+// el super admin le cambia el rol, aplica sin volver a iniciar sesión). El
+// resultado se guarda 1 minuto.
 const poolAuth = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_URL?.includes('localhost') ? false : { rejectUnauthorized: false },
@@ -12,21 +14,23 @@ const poolAuth = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000
 });
-const activosCache = new Map(); // id -> { activo, hasta }
-const usuarioActivo = async (id) => {
+const activosCache = new Map(); // id -> { activo, rol, hasta }
+const estadoUsuario = async (id) => {
   const guardado = activosCache.get(id);
-  if (guardado && guardado.hasta > Date.now()) return guardado.activo;
+  if (guardado && guardado.hasta > Date.now()) return guardado;
   try {
-    const { rows } = await poolAuth.query('SELECT activo FROM usuarios WHERE id = $1', [id]);
-    const activo = rows[0]?.activo === true;
-    activosCache.set(id, { activo, hasta: Date.now() + 60 * 1000 });
+    const { rows } = await poolAuth.query('SELECT activo, rol FROM usuarios WHERE id = $1', [id]);
+    const estado = { activo: rows[0]?.activo === true, rol: rows[0]?.rol || null, hasta: Date.now() + 60 * 1000 };
+    activosCache.set(id, estado);
     if (activosCache.size > 5000) activosCache.clear();
-    return activo;
+    return estado;
   } catch {
     // Si la base no responde, no se saca a nadie por eso.
-    return true;
+    return { activo: true, rol: null };
   }
 };
+// Al editar o desactivar un usuario, que el cambio aplique de inmediato.
+const olvidarUsuario = (id) => activosCache.delete(Number(id));
 
 /**
  * Middleware de autenticación JWT
@@ -46,9 +50,11 @@ const authenticateToken = (req, res, next) => {
     if (err) {
       return res.status(401).json({ error: 'Token inválido o expirado' });
     }
-    if (!(await usuarioActivo(user.id))) {
+    const estado = await estadoUsuario(user.id);
+    if (!estado.activo) {
       return res.status(401).json({ error: 'Tu usuario está desactivado' });
     }
+    if (estado.rol) user.rol = estado.rol;
     req.user = user;
     next();
   });
@@ -133,6 +139,7 @@ const requireNegocio = async (req, res, next) => {
 };
 
 module.exports = {
+  olvidarUsuario,
   authenticateToken,
   requireAdmin,
   requireSuperAdmin,
