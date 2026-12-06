@@ -131,25 +131,25 @@ const MarcadorPingPong = () => {
           <h2>¿Quiénes juegan?</h2>
           <EditorJugadores jugadores={jugadores} minimo={2} maximo={2}
             onCambiar={(j) => setEstado(e => ({ ...e, jugadores: j }))} />
-          <p className="pp-nota">¿Juegan en parejas? Escribe el nombre de cada pareja.</p>
+          <p className="ping-nota">¿Juegan en parejas? Escribe el nombre de cada pareja.</p>
         </section>
         <section className="ap-tarjeta">
           <h2>Reglas</h2>
-          <span className="pp-etiqueta">Puntos por set</span>
+          <span className="ping-etiqueta">Puntos por set</span>
           <div className="ap-segmento">
             {[11, 21].map(n => (
               <button key={n} type="button" className={puntosSet === n ? 'activo' : ''}
                 onClick={() => setEstado(e => ({ ...e, puntosSet: n }))}>A {n}</button>
             ))}
           </div>
-          <span className="pp-etiqueta">Partido</span>
-          <div className="ap-segmento pp-segmento-3">
+          <span className="ping-etiqueta">Partido</span>
+          <div className="ap-segmento ping-segmento-3">
             {[1, 3, 5].map(n => (
               <button key={n} type="button" className={mejorDe === n ? 'activo' : ''}
                 onClick={() => setEstado(e => ({ ...e, mejorDe: n }))}>{n === 1 ? '1 set' : `Mejor de ${n}`}</button>
             ))}
           </div>
-          <span className="pp-etiqueta">¿Quién saca primero?</span>
+          <span className="ping-etiqueta">¿Quién saca primero?</span>
           <div className="ap-segmento">
             {jugadores.map((j, i) => (
               <button key={i} type="button" className={sacaPrimero === i ? 'activo' : ''}
@@ -159,7 +159,7 @@ const MarcadorPingPong = () => {
         </section>
         <button type="button" className="jg-btn jg-btn--full" onClick={empezar}>{enCurso ? 'Empezar partido nuevo' : '¡A jugar!'}</button>
         {enCurso && (
-          <button type="button" className="jg-btn jg-btn--suave jg-btn--full pp-seguir" onClick={() => setEstado(e => ({ ...e, fase: 'juego' }))}>
+          <button type="button" className="jg-btn jg-btn--suave jg-btn--full ping-seguir" onClick={() => setEstado(e => ({ ...e, fase: 'juego' }))}>
             Seguir con el partido de ahora
           </button>
         )}
@@ -171,15 +171,15 @@ const MarcadorPingPong = () => {
 
   const Lado = ({ lado }) => (
     <button type="button"
-      className={`pp-lado pp-lado--${lado} ${saca === lado ? 'saca' : ''} ${ganadorActual === lado ? 'gana' : ''}`}
+      className={`ping-lado ping-lado--${lado} ${saca === lado ? 'saca' : ''} ${ganadorActual === lado ? 'gana' : ''}`}
       onClick={() => anotar(lado)} disabled={ganadorActual !== null}
       aria-label={`Punto para ${jugadores[lado]}: lleva ${marcador[lado]}`}>
-      <span className="pp-nombre">{jugadores[lado]}</span>
-      <span className="pp-puntos">{marcador[lado]}</span>
-      <span className="pp-sets" aria-label={`Sets ganados: ${setsGanados[lado]}`}>
+      <span className="ping-nombre">{jugadores[lado]}</span>
+      <span className="ping-puntos">{marcador[lado]}</span>
+      <span className="ping-sets" aria-label={`Sets ganados: ${setsGanados[lado]}`}>
         {Array.from({ length: necesarios }, (_, k) => <i key={k} className={k < setsGanados[lado] ? 'lleno' : ''} />)}
       </span>
-      <span className="pp-info">
+      <span className="ping-info">
         {ganadorActual === lado ? '🏆 Ganó el set'
           : aviso?.lado === lado ? `⚡ ${aviso.texto}`
             : saca === lado ? '🏓 Saca' : ' '}
@@ -188,10 +188,10 @@ const MarcadorPingPong = () => {
   );
 
   return (
-    <div className="pp">
-      <div className="pp-barra">
+    <div className="ping">
+      <div className="ping-barra">
         <Link to={`/menu/${moduloId}/juegos`} className="ra-boton" aria-label="Salir">‹</Link>
-        <div className="pp-estado">
+        <div className="ping-estado">
           <strong>{ganadorPartido >= 0 ? 'Final' : `Set ${sets.length + 1}`}</strong>
           <small>A {puntosSet} · {mejorDe === 1 ? '1 set' : `mejor de ${mejorDe}`}</small>
         </div>
@@ -200,13 +200,13 @@ const MarcadorPingPong = () => {
         <button type="button" className="ra-boton" onClick={ajustes} aria-label="Ajustes">⚙</button>
       </div>
 
-      <div className="pp-mesa">
+      <div className="ping-mesa">
         <Lado lado={orden[0]} />
         <Lado lado={orden[1]} />
       </div>
 
       {sets.length > 0 && (
-        <div className="pp-historial" aria-label="Sets anteriores">
+        <div className="ping-historial" aria-label="Sets anteriores">
           {sets.map((s, i) => {
             const m = contar(s.puntos);
             return <span key={i}>S{i + 1}: {m[0]}-{m[1]}</span>;
@@ -215,14 +215,14 @@ const MarcadorPingPong = () => {
       )}
 
       {ganadorActual !== null && (
-        <div className="pp-cartel" role="dialog" aria-live="polite">
-          <div className="pp-cartel__caja">
+        <div className="ping-cartel" role="dialog" aria-live="polite">
+          <div className="ping-cartel__caja">
             {ganadorPartido >= 0 ? (
               <>
                 <div className="ap-final__copa">🏆</div>
                 <h2>¡{jugadores[ganadorPartido]} ganó el partido!</h2>
                 <p>Sets {ganadosConActual[0]} - {ganadosConActual[1]}</p>
-                <div className="pp-resumen">
+                <div className="ping-resumen">
                   {[...sets, { puntos }].map((s, i) => {
                     const m = contar(s.puntos);
                     return <span key={i}>Set {i + 1}: <b>{m[0]}-{m[1]}</b></span>;
@@ -236,7 +236,7 @@ const MarcadorPingPong = () => {
             ) : (
               <>
                 <h2>Set para {jugadores[ganadorActual]}</h2>
-                <p className="pp-cartel__marcador">{marcador[0]} - {marcador[1]}</p>
+                <p className="ping-cartel__marcador">{marcador[0]} - {marcador[1]}</p>
                 <p>Van {ganadosConActual[0]} - {ganadosConActual[1]} en sets. Cambien de lado para el siguiente.</p>
                 <div className="ap-botones">
                   <button type="button" className="jg-btn jg-btn--suave" onClick={deshacer}>↶ Corregir</button>
