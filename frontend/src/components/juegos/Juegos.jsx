@@ -11,7 +11,8 @@ const HERRAMIENTAS = [
   { id: 'domino', nombre: 'Contador de dominó', icono: '🁫', descripcion: 'Marca las fichas que salen y mira cuántas quedan de cada número.' },
   { id: 'ajedrez', nombre: 'Reloj de ajedrez', icono: '♞', descripcion: 'Tiempo para dos jugadores, con incremento. El celular va en medio de la mesa.' },
   { id: 'cartas', nombre: 'Anotador de cartas', icono: '🂡', descripcion: 'Lleva los puntos de cada jugador ronda por ronda, para cualquier juego.' },
-  { id: 'tiro', nombre: 'Tiro al blanco', icono: '🎯', descripcion: 'Anota los 7 tiros de cada uno y mira quién gana.' }
+  { id: 'tiro', nombre: 'Tiro al blanco', icono: '🎯', descripcion: 'Anota los 7 tiros de cada uno y mira quién gana.' },
+  { id: 'pingpong', nombre: 'Marcador de ping pong', icono: '🏓', descripcion: 'Toca tu lado al ganar el punto: lleva sets, saque y punto de partido.' }
 ];
 
 const FLOTANTES = ['🎮', '🏆', '⭐', '🎲', '🍎', '🧠', '⚡', '🐍'];

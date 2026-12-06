@@ -688,3 +688,136 @@
   font-weight: 800;
   cursor: pointer;
 }
+
+/* ===== Marcador de ping pong (pantalla completa) ===== */
+.pp-nota { margin: 10px 0 0; font-size: 12.5px; color: var(--jg-suave); }
+.pp-etiqueta { display: block; margin: 4px 0 6px; font-size: 13.5px; font-weight: 800; }
+.ap-segmento.pp-segmento-3 { grid-template-columns: repeat(3, 1fr); }
+.ap-segmento button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
+.jg-btn.pp-seguir { margin-top: 10px; }
+
+.pp {
+  --jg-superficie: #181b22;
+  --jg-borde: #262b35;
+  --jg-texto: #eef0f4;
+  --jg-suave: #8b93a3;
+  --jg-acento: #f5c542;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0b0c10;
+  font-family: Archivo, system-ui, sans-serif;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pp-barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 4px;
+}
+.pp-barra .ra-boton:disabled { opacity: 0.35; }
+
+.pp-estado { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.pp-estado strong { font-size: 16px; font-weight: 900; }
+.pp-estado small { font-size: 12px; color: #8b93a3; font-weight: 700; }
+
+.pp-mesa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (orientation: landscape) {
+  .pp-mesa { flex-direction: row; }
+}
+
+.pp-lado {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 0;
+  margin: 6px 8px;
+  border: 3px solid transparent;
+  border-radius: 28px;
+  color: #fff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.08s ease;
+}
+.pp-lado:active { transform: scale(0.985); }
+.pp-lado:disabled { cursor: default; }
+.pp-lado--0 { background: linear-gradient(160deg, #be185d, #831843); }
+.pp-lado--1 { background: linear-gradient(160deg, #1d4ed8, #1e3a8a); }
+.pp-lado.saca { border-color: #f5c542; }
+.pp-lado.gana { border-color: #4ade80; }
+
+.pp-nombre {
+  max-width: 90%;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+
+.pp-puntos {
+  font-size: clamp(72px, 26vmin, 190px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pp-sets { display: flex; gap: 6px; }
+.pp-sets i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 50%;
+}
+.pp-sets i.lleno { background: #f5c542; border-color: #f5c542; }
+
+.pp-info { font-size: 14px; font-weight: 800; }
+
+.pp-historial {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px max(10px, env(safe-area-inset-bottom));
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8b93a3;
+}
+.pp-historial span { padding: 3px 9px; border-radius: 999px; background: #181b22; }
+
+.pp-cartel {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.pp-cartel__caja {
+  width: min(100%, 380px);
+  padding: 22px 18px;
+  border: 1px solid #262b35;
+  border-radius: 24px;
+  background: #14161c;
+  text-align: center;
+}
+.pp-cartel__caja h2 { margin: 0 0 6px; color: #fff; font-size: 22px; font-weight: 900; }
+.pp-cartel__caja p { margin: 0 0 8px; color: #b6bcc8; font-size: 14px; }
+.pp-cartel__marcador { font-size: 40px !important; font-weight: 900; color: #fff !important; }
+.pp-resumen { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; font-size: 13.5px; color: #b6bcc8; }
+.pp-resumen b { color: #fff; }

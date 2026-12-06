@@ -28,6 +28,7 @@ import MarcoJuego from './components/juegos/MarcoJuego';
 import RelojAjedrez from './components/juegos/RelojAjedrez';
 import AnotadorCartas from './components/juegos/AnotadorCartas';
 import TiroAlBlanco from './components/juegos/TiroAlBlanco';
+import MarcadorPingPong from './components/juegos/MarcadorPingPong';
 import api from './services/api';
 import { leer, guardar, borrar } from './utils/almacen';
 import './App.css';
@@ -117,6 +118,7 @@ function App() {
             <Route path="/menu/:moduloId/juegos/ajedrez" element={<RelojAjedrez />} />
             <Route path="/menu/:moduloId/juegos/cartas" element={<AnotadorCartas />} />
             <Route path="/menu/:moduloId/juegos/tiro" element={<TiroAlBlanco />} />
+            <Route path="/menu/:moduloId/juegos/pingpong" element={<MarcadorPingPong />} />
             <Route path="/menu/:moduloId/juegos/:juegoId" element={<MarcoJuego />} />
             <Route
               path="/"
