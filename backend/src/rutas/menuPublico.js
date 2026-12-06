@@ -2,6 +2,7 @@
 // Movidas desde server.js (secciones: RUTAS DE MENÚ PÚBLICO (SIN AUTENTICACIÓN)).
 // Reciben ctx con lo que server.js prepara (app, pool, middlewares, helpers)
 // y lo que exportan los grupos registrados antes; devuelven lo que otros usan.
+const mayorista = require('../helpers/mayorista');
 module.exports = function registrarRutas(ctx) {
   const {
     geocodificar, botDisponible, limpiarEstilo, cargarPromociones, sellos, planes, app, pool
@@ -77,6 +78,7 @@ module.exports = function registrarRutas(ctx) {
 
       const productosResult = await pool.query(
         `SELECT p.id, p.nombre, p.descripcion, p.precio_venta, p.stock_actual, p.foto_url, p.es_novedad, p.ignora_stock,
+              p.canal, p.precio_mayor, p.minimo_mayor, p.presentacion_mayor,
               c.nombre as categoria_nombre
        FROM productos p
        LEFT JOIN categorias c ON p.categoria_id = c.id
@@ -113,7 +115,9 @@ module.exports = function registrarRutas(ctx) {
           bot_nombre: limpiarEstilo(moduloResult.rows[0].bot_estilo).nombre_asistente || null,
           bot_saludo: limpiarEstilo(moduloResult.rows[0].bot_estilo).saludo || null,
           juegos_activos: await juegosActivos(moduloId),
-          sellos: await sellos.configDe(pool, moduloId).then(c => (c.activo ? c : null)).catch(() => null)
+          sellos: await sellos.configDe(pool, moduloId).then(c => (c.activo ? c : null)).catch(() => null),
+          // Menú al por mayor (selector discreto en el menú): null si está apagado.
+          mayorista: await mayorista.configDe(pool, moduloId).then(c => (c.activo ? { pedido_minimo: c.pedido_minimo, mensaje: c.mensaje } : null))
         },
         productos: productosResult.rows,
         // Si la tabla de promociones aún no existe, el menú sigue funcionando.

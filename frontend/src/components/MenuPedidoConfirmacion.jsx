@@ -393,7 +393,10 @@ const MenuPedidoConfirmacion = () => {
     <div className="menu-confirmacion-container">
       {!editando ? (
         <div className="mp-checkout">
-          <h1 className="mp-checkout__titulo">{pedido.estado === 'pendiente' ? 'Pedido enviado' : 'Tu pedido'}</h1>
+          <h1 className="mp-checkout__titulo">
+            {pedido.estado === 'pendiente' ? 'Pedido enviado' : 'Tu pedido'}
+            {pedido.canal === 'mayor' && <small className="mp-checkout__mayor"> · al por mayor</small>}
+          </h1>
           {pedido.estado === 'pendiente'
             ? <span className={`mp-pill ${estadoInfo.pill}`}>{estadoInfo.label}</span>
             : <SeguimientoPedido pedido={pedido} />}
@@ -435,9 +438,13 @@ const MenuPedidoConfirmacion = () => {
                 ℹ️ Si no envías el mensaje por WhatsApp, el pedido no será llevado a cabo.
               </p>
               <div className="mp-acciones-apiladas">
-                <button onClick={iniciarEdicion} disabled={cancelando || confirmando} className="mp-btn mp-btn--secondary mp-btn--full">
-                  Editar pedido
-                </button>
+                {/* El editor usa los precios al detal: los pedidos al por mayor
+                    se ajustan hablando con el negocio. */}
+                {pedido.canal !== 'mayor' && (
+                  <button onClick={iniciarEdicion} disabled={cancelando || confirmando} className="mp-btn mp-btn--secondary mp-btn--full">
+                    Editar pedido
+                  </button>
+                )}
                 <button onClick={handleCancelar} disabled={cancelando || confirmando} className="mp-btn mp-btn--secondary mp-btn--danger-text mp-btn--full">
                   {cancelando ? 'Cancelando...' : 'Cancelar pedido'}
                 </button>

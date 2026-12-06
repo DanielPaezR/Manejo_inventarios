@@ -1578,3 +1578,94 @@
   line-height: 1.4;
   color: var(--mv-tinta);
 }
+
+/* ================= Venta al por mayor ================= */
+/* Selector discreto en la barra fija: "Detal · Por mayor". */
+.mv-canal {
+  flex-shrink: 0;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--mv-fondo);
+  border: 1px solid var(--mv-linea);
+}
+.mv-canal button {
+  border: none;
+  background: transparent;
+  color: var(--mv-suave);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s var(--mv-curva), color 0.2s;
+}
+.mv-canal button.activo {
+  background: var(--mv-tinta);
+  color: var(--mv-fondo);
+}
+
+.mv-chip-hero--mayor {
+  background: rgba(124, 58, 237, 0.55);
+  border-color: rgba(196, 181, 253, 0.6);
+}
+
+.mv-mayor-aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border-radius: var(--mv-radio);
+  background: color-mix(in srgb, #7c3aed 8%, var(--mv-tarjeta));
+  border: 1px solid color-mix(in srgb, #7c3aed 25%, transparent);
+  color: var(--mv-tinta);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.mv-mayor-aviso strong { font-size: 15px; }
+.mv-mayor-aviso span { color: var(--mv-suave); }
+.mv-mayor-aviso b { color: var(--mv-tinta); }
+
+.mv-card__precio { display: flex; flex-direction: column; line-height: 1.15; }
+.mv-card__min {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--mv-suave);
+}
+.mv-card__presentacion {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #7c3aed;
+}
+.mv-ficha__min {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--mv-suave);
+}
+.mv-mayor-falta {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--mv-tinta);
+}
+
+@media (max-width: 420px) {
+  .mv-nav__fila { gap: 8px; }
+  .mv-canal button { padding: 6px 8px; font-size: 11px; }
+}
+
+/* Con el selector de precio, en celular la barra compacta no muestra el nombre (deja espacio al buscador). */
+@media (max-width: 480px) {
+  .mv-nav__fila:has(.mv-canal) .mv-nav__nombre { display: none; }
+}

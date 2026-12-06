@@ -2,6 +2,7 @@
 // Movidas desde server.js (secciones: ASISTENTE AUTOMÁTICO DEL MENÚ).
 // Reciben ctx con lo que server.js prepara (app, pool, middlewares, helpers)
 // y lo que exportan los grupos registrados antes; devuelven lo que otros usan.
+const mayorista = require('../helpers/mayorista');
 module.exports = function registrarRutas(ctx) {
   const {
     crypto, webpush, ahoraColombia, authenticateToken, requireAdmin, checkAccess, geocodificar,
@@ -75,6 +76,7 @@ module.exports = function registrarRutas(ctx) {
      FROM productos p
      LEFT JOIN categorias c ON p.categoria_id = c.id
      WHERE p.modulo_id = $1 AND p.activo = true AND (p.stock_actual > 0 OR p.ignora_stock = true)
+       AND COALESCE(p.canal, 'detal') <> 'mayor'
      ORDER BY c.nombre NULLS LAST, p.nombre, p.id`,
       [moduloId]
     );
@@ -344,6 +346,21 @@ module.exports = function registrarRutas(ctx) {
         return res.status(400).json({ error: 'El pedido debe tener al menos un producto' });
       }
 
+      // Menú al por mayor: precios de por mayor, cantidades mínimas y sin combos.
+      const canal = mayorista.normalizarCanal(req.body.canal);
+      const configMayor = canal === 'mayor' ? await mayorista.configDe(client, moduloId) : null;
+      if (canal === 'mayor') {
+        if (!configMayor.activo && !manual) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Este negocio no tiene venta al por mayor' });
+        }
+        if (items.some(it => it && it.promocion_id)) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Las promociones no aplican al por mayor' });
+        }
+      }
+      const clienteNegocio = canal === 'mayor' ? (String(req.body.cliente_negocio || '').trim().slice(0, 120) || null) : null;
+
       let montoRecibidoValido = null;
       if (monto_recibido !== undefined && monto_recibido !== null && monto_recibido !== '') {
         const val = Number(monto_recibido);
@@ -417,7 +434,8 @@ module.exports = function registrarRutas(ctx) {
         // Snapshot del precio_venta ACTUAL: se guarda en el detalle para que
         // si el precio cambia después, este pedido ya hecho no se altere.
         const productoResult = await client.query(
-          'SELECT id, nombre, precio_venta, stock_actual, ignora_stock FROM productos WHERE id = $1 AND modulo_id = $2 AND activo = true',
+          `SELECT id, nombre, precio_venta, stock_actual, ignora_stock, canal, precio_mayor, minimo_mayor
+           FROM productos WHERE id = $1 AND modulo_id = $2 AND activo = true`,
           [item.producto_id, moduloId]
         );
 
@@ -434,7 +452,13 @@ module.exports = function registrarRutas(ctx) {
           });
         }
 
-        const precioUnitario = Number(producto.precio_venta);
+        // Precio al detal o por mayor según el menú del pedido.
+        const linea = mayorista.precioLinea(producto, canal, cantidad);
+        if (linea.error) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: linea.error });
+        }
+        const precioUnitario = linea.precio;
         const subtotalItem = cantidad * precioUnitario;
         subtotal += subtotalItem;
         unidadesPedidas.set(producto.id, (unidadesPedidas.get(producto.id) || 0) + cantidad);
@@ -463,6 +487,11 @@ module.exports = function registrarRutas(ctx) {
         }
       }
 
+      if (canal === 'mayor' && !manual && configMayor.pedido_minimo > 0 && subtotal < configMayor.pedido_minimo) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: `El pedido mínimo al por mayor es de $${configMayor.pedido_minimo.toLocaleString('es-CO')}` });
+      }
+
       const total = subtotal;
       const tokenPublico = crypto.randomBytes(24).toString('hex');
 
@@ -474,11 +503,11 @@ module.exports = function registrarRutas(ctx) {
 
       const pedidoResult = await client.query(
         `INSERT INTO pedidos_cliente (modulo_id, token_publico, mesa_nombre, telefono, monto_recibido, subtotal, total, es_domicilio, direccion_entrega, lat, lng,
-                                      estado, origen, pagado, metodo_pago_cliente)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                                      estado, origen, pagado, metodo_pago_cliente, canal, cliente_negocio)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING *`,
         [moduloId, tokenPublico, mesa_nombre.trim(), telefono.trim(), montoRecibidoValido, subtotal, total, esDomicilio, direccionEntregaValida, latValida, lngValida,
-         manual ? 'confirmado' : 'pendiente', manual ? 'manual' : 'menu', !!metodoPago, metodoPago]
+         manual ? 'confirmado' : 'pendiente', manual ? 'manual' : 'menu', !!metodoPago, metodoPago, canal, clienteNegocio]
       );
 
       const pedido = pedidoResult.rows[0];
@@ -698,7 +727,8 @@ module.exports = function registrarRutas(ctx) {
         }
 
         const productoResult = await client.query(
-          'SELECT id, nombre, precio_venta, stock_actual, ignora_stock FROM productos WHERE id = $1 AND modulo_id = $2 AND activo = true',
+          `SELECT id, nombre, precio_venta, stock_actual, ignora_stock, canal, precio_mayor, minimo_mayor
+           FROM productos WHERE id = $1 AND modulo_id = $2 AND activo = true`,
           [item.producto_id, pedido.modulo_id]
         );
 
@@ -715,7 +745,12 @@ module.exports = function registrarRutas(ctx) {
           });
         }
 
-        const precioUnitario = Number(producto.precio_venta);
+        const linea = mayorista.precioLinea(producto, mayorista.normalizarCanal(pedido.canal), cantidad);
+        if (linea.error) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: linea.error });
+        }
+        const precioUnitario = linea.precio;
         const subtotalItem = cantidad * precioUnitario;
         subtotal += subtotalItem;
 

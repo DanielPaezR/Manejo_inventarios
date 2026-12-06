@@ -2,6 +2,7 @@
 // Movidas desde server.js (secciones: RUTAS DE PRODUCTOS · RUTAS DE CATEGORÍAS · PROMOCIONES (COMBOS)).
 // Reciben ctx con lo que server.js prepara (app, pool, middlewares, helpers)
 // y lo que exportan los grupos registrados antes; devuelven lo que otros usan.
+const mayorista = require('../helpers/mayorista');
 module.exports = function registrarRutas(ctx) {
   const {
     authenticateToken, checkAccess, cargarPromociones, limpiarPromocion, planes, app, pool,
@@ -126,15 +127,21 @@ module.exports = function registrarRutas(ctx) {
       // '' (sin categoría) no es un entero válido para esta columna
       const categoriaIdValor = categoria_id === '' || categoria_id === undefined ? null : categoria_id;
 
+      // Dónde se vende (detal, por mayor o ambos) y sus precios.
+      const venta = mayorista.validarProducto({ ...req.body, precio_venta });
+      if (venta.error) return res.status(400).json({ error: venta.error });
+
       client = await pool.connect();
       await client.query('BEGIN');
 
       const result = await client.query(
         `INSERT INTO productos
-       (modulo_id, codigo_ean, nombre, descripcion, precio_compra, precio_venta, stock_actual, stock_minimo, categoria_id, es_novedad, foto_url, ignora_stock)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       (modulo_id, codigo_ean, nombre, descripcion, precio_compra, precio_venta, stock_actual, stock_minimo, categoria_id, es_novedad, foto_url, ignora_stock,
+        canal, precio_mayor, minimo_mayor, presentacion_mayor)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING *`,
-        [moduloId, codigo_ean, nombre, descripcion, precio_compra, precio_venta, stock_actual, stock_minimo, categoriaIdValor, !!es_novedad, foto_url?.trim() || null, !!ignora_stock]
+        [moduloId, codigo_ean, nombre, descripcion, precio_compra, venta.precio_venta, stock_actual, stock_minimo, categoriaIdValor, !!es_novedad, foto_url?.trim() || null, !!ignora_stock,
+         venta.canal, venta.precio_mayor, venta.minimo_mayor, venta.presentacion_mayor]
       );
 
       await guardarCompartidoCon(client, result.rows[0].id, moduloId, negocioId, compartido_con);
@@ -183,6 +190,9 @@ module.exports = function registrarRutas(ctx) {
       // (invalid input syntax for type integer).
       const categoriaIdValor = categoria_id === '' || categoria_id === undefined ? null : categoria_id;
 
+      const venta = mayorista.validarProducto({ ...req.body, precio_venta });
+      if (venta.error) return res.status(400).json({ error: venta.error });
+
       client = await pool.connect();
       await client.query('BEGIN');
 
@@ -202,10 +212,15 @@ module.exports = function registrarRutas(ctx) {
            es_novedad = $9,
            foto_url = $10,
            ignora_stock = $11,
+           canal = $14,
+           precio_mayor = $15,
+           minimo_mayor = $16,
+           presentacion_mayor = $17,
            fecha_actualizacion = NOW()
        WHERE id = $12 AND modulo_id = $13
        RETURNING *`,
-        [codigo_ean, nombre, descripcion, precio_compra, precio_venta, stock_actual, stock_minimo, categoriaIdValor, !!es_novedad, foto_url?.trim() || null, !!ignora_stock, id, moduloId]
+        [codigo_ean, nombre, descripcion, precio_compra, venta.precio_venta, stock_actual, stock_minimo, categoriaIdValor, !!es_novedad, foto_url?.trim() || null, !!ignora_stock, id, moduloId,
+         venta.canal, venta.precio_mayor, venta.minimo_mayor, venta.presentacion_mayor]
       );
 
       if (result.rows.length === 0) {

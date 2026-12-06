@@ -10,6 +10,7 @@ import EquipoPermisos from './EquipoPermisos';
 import AdminJuegos from './AdminJuegos';
 import ConfigRecordatorios from './ConfigRecordatorios';
 import ConfigSellos from './ConfigSellos';
+import ConfigMayorista from './ConfigMayorista';
 import { VolverPrimerosPasos } from './PrimerosPasos';
 import { TarjetaPlan, BloqueoPlan } from './PlanNegocio';
 import ConfigResumenSemanal from './ConfigResumenSemanal';
@@ -277,6 +278,8 @@ const ConfiguracionNegocio = ({ user }) => {
         )}
       </div>
       </BloqueoPlan>
+
+      <ConfigMayorista key={`mayorista-${moduloActivo.id}`} moduloId={moduloActivo.id} avisar={avisar} />
 
       <BloqueoPlan titulo="Zona de juegos" funcion="juegos">
       <div className="card conf-card">

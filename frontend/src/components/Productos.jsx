@@ -8,29 +8,26 @@ import GestionPromociones from './GestionPromociones';
 import { BloqueoPlan } from './PlanNegocio';
 import './Productos.css';
 
+const FORM_VACIO = {
+  codigo_ean: '', nombre: '', descripcion: '', precio_compra: '', precio_venta: '', stock_actual: '', stock_minimo: '',
+  categoria_id: '', es_novedad: false, foto_url: '', ignora_stock: false, compartido_con: [],
+  canal: 'detal', precio_mayor: '', minimo_mayor: 1, presentacion_mayor: ''
+};
+
+// ¿El producto sale en la pestaña elegida? (los de "ambos" salen en las dos)
+const enVista = (p, vista) => vista === 'todos' || (p.canal || 'detal') === vista || p.canal === 'ambos';
+
 const Productos = ({ user }) => {
   const { moduloActivo } = useModulo();
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [vista, setVista] = useState('todos'); // todos | detal | mayor
   const [showModal, setShowModal] = useState(false);
   const [editProducto, setEditProducto] = useState(null);
   const [unidadesMes, setUnidadesMes] = useState(null);
-  const [formData, setFormData] = useState({
-    codigo_ean: '',
-    nombre: '',
-    descripcion: '',
-    precio_compra: '',
-    precio_venta: '',
-    stock_actual: '',
-    stock_minimo: '',
-    categoria_id: '',
-    es_novedad: false,
-    foto_url: '',
-    ignora_stock: false,
-    compartido_con: []
-  });
+  const [formData, setFormData] = useState({ ...FORM_VACIO });
   // Otros módulos del mismo negocio (para elegir con cuáles compartir este
   // producto) — no son necesariamente los módulos a los que ESTE usuario
   // tiene acceso, así que se piden aparte en vez de reusar useModulo().
@@ -166,6 +163,8 @@ Sus ${cantidad} producto(s) pasarán a "General".`
         ...formData,
         precio_compra: parseFloat(formData.precio_compra) || 0,
         precio_venta: parseFloat(formData.precio_venta) || 0,
+        precio_mayor: parseFloat(formData.precio_mayor) || null,
+        minimo_mayor: parseInt(formData.minimo_mayor) || 1,
         stock_actual: parseInt(formData.stock_actual) || 0,
         stock_minimo: parseInt(formData.stock_minimo) || 5,
         // '' ("Sin categoría") no es un entero válido para la columna
@@ -184,20 +183,7 @@ Sus ${cantidad} producto(s) pasarán a "General".`
       
       setShowModal(false);
       setEditProducto(null);
-      setFormData({
-        codigo_ean: '',
-        nombre: '',
-        descripcion: '',
-        precio_compra: '',
-        precio_venta: '',
-        stock_actual: '',
-        stock_minimo: '',
-        categoria_id: '',
-        es_novedad: false,
-        foto_url: '',
-        ignora_stock: false,
-        compartido_con: []
-      });
+      setFormData({ ...FORM_VACIO });
       cargarProductos();
     } catch (error) {
       console.error('Error guardando producto:', error);
@@ -234,7 +220,11 @@ Sus ${cantidad} producto(s) pasarán a "General".`
       es_novedad: producto.es_novedad || false,
       foto_url: producto.foto_url || '',
       ignora_stock: producto.ignora_stock || false,
-      compartido_con: producto.compartido_con || []
+      compartido_con: producto.compartido_con || [],
+      canal: producto.canal || 'detal',
+      precio_mayor: producto.precio_mayor || '',
+      minimo_mayor: producto.minimo_mayor || 1,
+      presentacion_mayor: producto.presentacion_mayor || ''
     });
     setShowModal(true);
   };
@@ -273,7 +263,7 @@ Sus ${cantidad} producto(s) pasarán a "General".`
         </div>
         
         {puedeEditar && (
-          <button onClick={() => { setEditProducto(null); setFormData({ codigo_ean: '', nombre: '', descripcion: '', precio_compra: '', precio_venta: '', stock_actual: '', stock_minimo: '', categoria_id: '', es_novedad: false, foto_url: '', ignora_stock: false, compartido_con: [] }); setShowModal(true); }} className="btn-agregar">
+          <button onClick={() => { setEditProducto(null); setFormData({ ...FORM_VACIO }); setShowModal(true); }} className="btn-agregar">
             + Nuevo Producto
           </button>
         )}
@@ -281,6 +271,16 @@ Sus ${cantidad} producto(s) pasarán a "General".`
 
       {puedeEditar && productos.length > 0 && (
         <BloqueoPlan titulo="Promociones y combos" funcion="promociones"><GestionPromociones productos={productos} /></BloqueoPlan>
+      )}
+
+      {productos.some(p => p.canal && p.canal !== 'detal') && (
+        <div className="prod-vistas" role="tablist" aria-label="Filtrar productos">
+          {[['todos', 'Todos'], ['detal', 'Al detal'], ['mayor', 'Por mayor']].map(([id, txt]) => (
+            <button key={id} type="button" role="tab" aria-selected={vista === id} className={vista === id ? 'activo' : ''} onClick={() => setVista(id)}>
+              {txt} <small>{productos.filter(p => enVista(p, id)).length}</small>
+            </button>
+          ))}
+        </div>
       )}
 
       {loading ? (
@@ -300,7 +300,7 @@ Sus ${cantidad} producto(s) pasarán a "General".`
               </tr>
             </thead>
             <tbody>
-              {productos.map(producto => (
+              {productos.filter(p => enVista(p, vista)).map(producto => (
                 <tr key={producto.id}>
                   <td>{producto.codigo_ean || 'N/A'}</td>
                   <td>
@@ -317,7 +317,14 @@ Sus ${cantidad} producto(s) pasarán a "General".`
                     {producto.stock_actual <= producto.stock_minimo && ' ⚠️'}
                   </td>
                   <td>${Number(producto.precio_compra).toLocaleString()}</td>
-                  <td>${Number(producto.precio_venta).toLocaleString()}</td>
+                  <td>
+                    {producto.canal !== 'mayor' && <>${Number(producto.precio_venta).toLocaleString()}</>}
+                    {producto.canal && producto.canal !== 'detal' && Number(producto.precio_mayor) > 0 && (
+                      <span className="prod-precio-mayor" title={`Al por mayor desde ${producto.minimo_mayor} unidades`}>
+                        🏷️ ${Number(producto.precio_mayor).toLocaleString()} <small>x{producto.minimo_mayor}+</small>
+                      </span>
+                    )}
+                  </td>
                   {puedeEditar && (
                     <td>
                       {esPropio(producto) ? (
@@ -379,6 +386,18 @@ Sus ${cantidad} producto(s) pasarán a "General".`
                 />
               </div>
 
+              <div className="form-group">
+                <label>¿Dónde se vende?</label>
+                <div className="prod-canal" role="radiogroup" aria-label="Dónde se vende">
+                  {[['detal', '🛍️ Al detal', 'Menú y punto de venta'], ['mayor', '🏷️ Por mayor', 'Solo a otros negocios'], ['ambos', '🔁 Ambos', 'Un precio para cada uno']].map(([id, titulo, ayuda]) => (
+                    <button key={id} type="button" role="radio" aria-checked={formData.canal === id}
+                      className={formData.canal === id ? 'activo' : ''} onClick={() => setFormData({ ...formData, canal: id })}>
+                      <b>{titulo}</b><small>{ayuda}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="form-row">
                 <div className="form-group">
                   <label>Precio Compra</label>
@@ -390,18 +409,57 @@ Sus ${cantidad} producto(s) pasarán a "General".`
                     placeholder="0.00"
                   />
                 </div>
-                <div className="form-group">
-                  <label>Precio Venta *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={formData.precio_venta}
-                    onChange={(e) => setFormData({ ...formData, precio_venta: e.target.value })}
-                    placeholder="0.00"
-                    required
-                  />
-                </div>
+                {formData.canal !== 'mayor' && (
+                  <div className="form-group">
+                    <label>{formData.canal === 'ambos' ? 'Precio al detal *' : 'Precio Venta *'}</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={formData.precio_venta}
+                      onChange={(e) => setFormData({ ...formData, precio_venta: e.target.value })}
+                      placeholder="0.00"
+                      required
+                    />
+                  </div>
+                )}
               </div>
+              {formData.canal !== 'detal' && (
+                <div className="prod-mayor">
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label>Precio por mayor (c/u) *</label>
+                      <input type="number" step="0.01" min="0" value={formData.precio_mayor} required placeholder="0.00"
+                        onChange={(e) => setFormData({ ...formData, precio_mayor: e.target.value })} />
+                    </div>
+                    <div className="form-group">
+                      <label>Pedido mínimo (unidades)</label>
+                      <input type="number" min="1" step="1" value={formData.minimo_mayor}
+                        onChange={(e) => setFormData({ ...formData, minimo_mayor: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-group">
+                    <label>Presentación (opcional)</label>
+                    <input type="text" maxLength={60} value={formData.presentacion_mayor} placeholder="Ej. Caja x 24, Paca x 12, Bulto 50 kg"
+                      onChange={(e) => setFormData({ ...formData, presentacion_mayor: e.target.value })} />
+                  </div>
+                  {(() => {
+                    const pm = parseFloat(formData.precio_mayor) || 0;
+                    const pc = parseFloat(formData.precio_compra) || 0;
+                    const pv = parseFloat(formData.precio_venta) || 0;
+                    const min = parseInt(formData.minimo_mayor) || 1;
+                    if (pm <= 0) return null;
+                    const $ = (n) => `$${Math.round(n).toLocaleString('es-CO')}`;
+                    if (pc > 0 && pc >= pm) return <Burbuja compacta tono="ojo" icono="⚠️">Al por mayor pierdes {$(pc - pm)} por unidad.</Burbuja>;
+                    return (
+                      <Burbuja compacta icono="🏷️">
+                        {pc > 0 ? <>Al por mayor te deja <b>{$(pm - pc)}</b> por unidad ({Math.round(((pm - pc) / pm) * 100)}%). </> : null}
+                        Cada pedido de este producto es de mínimo <b>{$(pm * min)}</b> ({min} unid.).
+                        {formData.canal === 'ambos' && pv > 0 && pm < pv && <> Sale {Math.round(((pv - pm) / pv) * 100)}% más barato que al detal.</>}
+                      </Burbuja>
+                    );
+                  })()}
+                </div>
+              )}
               {(() => {
                 const pv = parseFloat(formData.precio_venta) || 0;
                 const pc = parseFloat(formData.precio_compra) || 0;
