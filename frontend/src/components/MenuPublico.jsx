@@ -157,7 +157,10 @@ const MenuPublico = () => {
 
   // La dirección del último domicilio queda guardada en este celular: el
   // cliente que repite no tiene que volver a escribirla ni ubicarla.
-  const claveDireccion = `menu_direccion_${moduloId}`;
+  // Lo guardado en el celular va por el número del módulo (no por el
+  // enlace), así sirve igual se entre por /menu/64 o por /menu/elixir.
+  const idModulo = modulo?.id ?? moduloId;
+  const claveDireccion = `menu_direccion_${idModulo}`;
   useEffect(() => {
     if (!esDomicilio || direccionEntrega || ubicacionDomicilio) return;
     try {
@@ -197,6 +200,12 @@ const MenuPublico = () => {
       setLoading(true);
       setError('');
       const response = await apiPublico.get(`/menu/${moduloId}`);
+      // Entraron con el enlace viejo (/menu/64): se pasa al enlace con
+      // nombre (/menu/elixir), que es el que conviene compartir.
+      const slug = response.data.modulo?.slug;
+      if (slug && /^\d+$/.test(moduloId)) {
+        navigate(`/menu/${slug}${window.location.search}`, { replace: true });
+      }
       setModulo(response.data.modulo);
       setProductos(response.data.productos);
       setPromociones(response.data.promociones || []);
@@ -474,7 +483,7 @@ const MenuPublico = () => {
       });
       document.body.style.overflow = '';
       if (modulo?.sellos) guardarTelefonoSellos(telefono.replace(/\D/g, ''));
-      recordarPedido(moduloId, response.data.token_publico);
+      recordarPedido(response.data.modulo_id ?? idModulo, response.data.token_publico);
       if (esDomicilio) {
         try {
           localStorage.setItem(claveDireccion, JSON.stringify({
@@ -576,7 +585,7 @@ const MenuPublico = () => {
             {modulo?.sellos && (
               <button type="button" className="mv-chip-hero mv-chip-hero--boton" onClick={() => abrirCapa(() => setVerSellos(true))}>🎟️ Mis sellos</button>
             )}
-            {leerMisPedidos(moduloId).length > 0 && (
+            {leerMisPedidos(idModulo).length > 0 && (
               <button type="button" className="mv-chip-hero mv-chip-hero--boton" onClick={() => navigate(`/menu/${moduloId}/mis-pedidos`)}>📦 Mis pedidos</button>
             )}
             {esMayor && <span className="mv-chip-hero mv-chip-hero--mayor">🏷️ Precios al por mayor</span>}
@@ -692,7 +701,7 @@ const MenuPublico = () => {
           <strong>{nombre}</strong>
           {modulo?.horario && <span>🕐 {modulo.horario}</span>}
           <small>Haz tu pedido aquí y te avisamos cuando esté listo.</small>
-          {leerMisPedidos(moduloId).length > 0 && (
+          {leerMisPedidos(idModulo).length > 0 && (
             <button type="button" className="mv-btn mv-btn--suave mv-pie__juegos" onClick={() => navigate(`/menu/${moduloId}/mis-pedidos`)}>
               📦 Ver mis pedidos y en qué van
             </button>

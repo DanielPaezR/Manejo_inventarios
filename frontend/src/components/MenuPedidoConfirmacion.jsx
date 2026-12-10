@@ -147,8 +147,8 @@ const MenuPedidoConfirmacion = () => {
 
   // Este celular recuerda el pedido para la lista de "Mis pedidos".
   useEffect(() => {
-    if (pedido?.token_publico) recordarPedido(moduloId, pedido.token_publico);
-  }, [moduloId, pedido?.token_publico]);
+    if (pedido?.token_publico) recordarPedido(pedido.modulo_id ?? moduloId, pedido.token_publico);
+  }, [moduloId, pedido?.modulo_id, pedido?.token_publico]);
 
   // Mientras el negocio lo prepara o lo lleva, se actualiza solo (sin
   // "Cargando..." ni tocar lo que el cliente esté editando).
