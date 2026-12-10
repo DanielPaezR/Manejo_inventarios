@@ -499,7 +499,12 @@ const PedidosCliente = ({ user }) => {
               <div key={pedido.id} className="pedido-cliente-card">
                 <div className="pedido-cliente-resumen" onClick={() => toggleExpandido(pedido.id)}>
                   <div className="pedido-cliente-resumen-principal">
-                    <span className="pedido-cliente-mesa">{pedido.mesa_nombre}</span>
+                    <span className="pedido-cliente-mesa">
+                      {pedido.mesa_nombre}{pedido.cliente_negocio ? ` · ${pedido.cliente_negocio}` : ''}
+                    </span>
+                    {pedido.canal === 'mayor' && (
+                      <span className="pedido-cliente-domicilio-badge pedido-badge-mayor" title="Pedido con precios al por mayor">🏷️ Por mayor</span>
+                    )}
                     {pedido.es_domicilio && (
                       <span className="pedido-cliente-domicilio-badge">🛵 Domicilio</span>
                     )}

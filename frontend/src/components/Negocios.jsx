@@ -169,9 +169,35 @@ const Negocios = ({ user }) => {
       cargarUsuariosNegocio(negocioSeleccionado.id);
     } catch (error) {
       console.error('Error creando usuario:', error);
-      setMensaje('❌ Error al crear el usuario');
+      setMensaje(`❌ ${error.response?.data?.error || 'Error al crear el usuario'}`);
     } finally {
       setLoading(false);
+      setTimeout(() => setMensaje(''), 5000);
+    }
+  };
+
+  // Edición de un usuario (nombre, correo, rol y contraseña nueva opcional).
+  const [editandoUsuario, setEditandoUsuario] = useState(null); // id
+  const [formEdicion, setFormEdicion] = useState({ nombre: '', email: '', rol: 'trabajador', password: '' });
+  const [guardandoUsuario, setGuardandoUsuario] = useState(false);
+
+  const empezarEdicion = (usuario) => {
+    setEditandoUsuario(usuario.id);
+    setFormEdicion({ nombre: usuario.nombre, email: usuario.email, rol: usuario.rol, password: '' });
+  };
+
+  const guardarEdicion = async (e) => {
+    e.preventDefault();
+    try {
+      setGuardandoUsuario(true);
+      await api.put(`/usuarios/${editandoUsuario}`, formEdicion);
+      setMensaje(`✅ Usuario actualizado${formEdicion.password ? ' (con contraseña nueva)' : ''}`);
+      setEditandoUsuario(null);
+      cargarUsuariosNegocio(negocioSeleccionado.id);
+    } catch (error) {
+      setMensaje(`❌ ${error.response?.data?.error || 'No se pudo actualizar el usuario'}`);
+    } finally {
+      setGuardandoUsuario(false);
       setTimeout(() => setMensaje(''), 5000);
     }
   };
@@ -361,17 +387,53 @@ const Negocios = ({ user }) => {
                   {usuarios.map(usuario => (
                     <div key={usuario.id} className="usuario-card">
                       <div className="usuario-card-top">
+                        {editandoUsuario === usuario.id ? (
+                          <form className="usuario-edicion" onSubmit={guardarEdicion}>
+                            <label>
+                              <span>Nombre</span>
+                              <input type="text" required minLength={2} value={formEdicion.nombre}
+                                onChange={(e) => setFormEdicion(f => ({ ...f, nombre: e.target.value }))} />
+                            </label>
+                            <label>
+                              <span>Correo (con este inicia sesión)</span>
+                              <input type="email" required value={formEdicion.email}
+                                onChange={(e) => setFormEdicion(f => ({ ...f, email: e.target.value }))} />
+                            </label>
+                            <label>
+                              <span>Rol</span>
+                              <select value={formEdicion.rol} onChange={(e) => setFormEdicion(f => ({ ...f, rol: e.target.value }))}>
+                                <option value="trabajador">Trabajador</option>
+                                <option value="admin">Administrador</option>
+                              </select>
+                            </label>
+                            <label>
+                              <span>Contraseña nueva <small>(déjala vacía para no cambiarla)</small></span>
+                              <input type="password" minLength={6} autoComplete="new-password" placeholder="Mínimo 6 caracteres"
+                                value={formEdicion.password} onChange={(e) => setFormEdicion(f => ({ ...f, password: e.target.value }))} />
+                            </label>
+                            <div className="usuario-edicion__acciones">
+                              <button type="button" className="btn-secondary" onClick={() => setEditandoUsuario(null)} disabled={guardandoUsuario}>Cancelar</button>
+                              <button type="submit" className="btn-primary" disabled={guardandoUsuario}>{guardandoUsuario ? 'Guardando...' : 'Guardar cambios'}</button>
+                            </div>
+                          </form>
+                        ) : (
                         <div className="usuario-info">
                           <h4>{usuario.nombre}</h4>
                           <p><strong>Email:</strong> {usuario.email}</p>
                           <p><strong>Rol:</strong>
                             <span className={`rol-badge ${usuario.rol}`}>
-                              {usuario.rol}
+                              {usuario.rol === 'admin' ? 'Administrador' : 'Trabajador'}
                             </span>
                           </p>
-                          <p><strong>Creado:</strong> {new Date(usuario.fecha_creacion).toLocaleDateString()}</p>
+                          <p><strong>Creado:</strong> {usuario.fecha_creacion ? new Date(usuario.fecha_creacion).toLocaleDateString() : '—'}</p>
                         </div>
+                        )}
                         <div className="usuario-actions">
+                          {editandoUsuario !== usuario.id && (
+                            <button type="button" onClick={() => empezarEdicion(usuario)} className="btn-editar-usuario">
+                              ✏️ Editar
+                            </button>
+                          )}
                           <button
                             onClick={() => eliminarUsuario(usuario.id)}
                             className="btn-eliminar"

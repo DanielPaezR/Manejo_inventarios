@@ -34,7 +34,7 @@ const { botDisponible, responder: responderBot, limpiarEstilo } = require('./src
 const { construirResumen, construirAntesYAhora, metricasPeriodo } = require('./src/helpers/resumenNegocio');
 const { cargarPromociones, expandirDetalles, limpiarPromocion } = require('./src/helpers/promociones');
 const { guardarPuntaje, podio: podioJuego, campeones: campeonesJuegos, leerPremio, ganadores: ganadoresJuegos, misPremios, canjear: canjearPremio, puntajesRecientes } = require('./src/helpers/juegos');
-const { aplicarMigraciones } = require('./src/helpers/migraciones');
+const { aplicarMigraciones, aplicarMigracionesConReintentos } = require('./src/helpers/migraciones');
 const slugs = require('./src/helpers/slugs');
 const { productosParaSimulador, mermas, ventasPorEquipo, clientesEnLinea, hoyRapido, miDia } = require('./src/helpers/analisisExtra');
 const { enviarResumenModulo, programarResumenSemanal } = require('./src/helpers/resumenSemanal');
@@ -165,6 +165,7 @@ const GRUPOS_DE_RUTAS = [
   'cuentas',
   'negocios',
   'productos',
+  'mayorista',
   'ventas',
   'clientes',
   'estadisticas',
@@ -213,9 +214,9 @@ app.listen(PORT, () => {
 
 // Aplica las migraciones pendientes de backend/migrations al arrancar.
 // Después, les da enlace con nombre a los menús que aún no tienen.
-aplicarMigraciones(pool)
+aplicarMigracionesConReintentos(pool)
   .then(() => slugs.asegurarSlugs(pool))
-  .catch(error => console.error('Error aplicando migraciones:', error.message));
+  .catch(error => console.error('No se pudieron aplicar las migraciones:', error.message));
 
 programarResumenSemanal(pool);
 programarRecordatorios(pool, calendarioDelModulo);

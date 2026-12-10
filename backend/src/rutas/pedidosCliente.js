@@ -2,6 +2,7 @@
 // Movidas desde server.js (secciones: RUTAS DE PEDIDOS DE CLIENTE (PANEL DEL NEGOCIO) · RUTAS DE NOTIFICACIONES PUSH).
 // Reciben ctx con lo que server.js prepara (app, pool, middlewares, helpers)
 // y lo que exportan los grupos registrados antes; devuelven lo que otros usan.
+const mayorista = require('../helpers/mayorista');
 module.exports = function registrarRutas(ctx) {
   const {
     authenticateToken, checkAccess, generarNumeroFactura, generarNumeroCliente, sellos,
@@ -176,7 +177,8 @@ module.exports = function registrarRutas(ctx) {
         }
 
         const productoResult = await client.query(
-          'SELECT id, nombre, precio_venta, stock_actual, ignora_stock FROM productos WHERE id = $1 AND modulo_id = $2 AND activo = true',
+          `SELECT id, nombre, precio_venta, stock_actual, ignora_stock, canal, precio_mayor, minimo_mayor
+           FROM productos WHERE id = $1 AND modulo_id = $2 AND activo = true`,
           [item.producto_id, moduloId]
         );
 
@@ -193,7 +195,12 @@ module.exports = function registrarRutas(ctx) {
           });
         }
 
-        const precioUnitario = Number(producto.precio_venta);
+        const linea = mayorista.precioLinea(producto, mayorista.normalizarCanal(pedido.canal), cantidad);
+        if (linea.error) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: linea.error });
+        }
+        const precioUnitario = linea.precio;
         const subtotalItem = cantidad * precioUnitario;
         subtotal += subtotalItem;
 

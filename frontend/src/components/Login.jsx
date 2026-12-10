@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Store, CircleAlert, TrendingUp, Package, ReceiptText, ShoppingCart, Truck, Wallet } from 'lucide-react';
 import api from '../services/api';
+import { almacenamientoDisponible } from '../utils/almacen';
 import './Login.css';
 
 const Login = ({ onLogin }) => {
@@ -18,6 +19,12 @@ const Login = ({ onLogin }) => {
       const response = await api.post('/login', { email, password });
 
       if (response.data.token && response.data.user) {
+        // Sin almacenamiento la sesión se perdería al recargar o cambiar de
+        // página: mejor avisar que entrar y sacarlo al siguiente clic.
+        if (!almacenamientoDisponible()) {
+          setError('Este navegador no deja guardar la sesión (puede estar en navegación privada o con las cookies bloqueadas). En iPhone revisa Ajustes › Safari › "Bloquear todas las cookies" o abre la página en una pestaña normal.');
+          return;
+        }
         onLogin(response.data.user, response.data.token);
 
         // Si el usuario tiene módulos, guardar el primero como activo

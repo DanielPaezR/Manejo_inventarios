@@ -89,3 +89,11 @@
 /* Tarjeta de sellos */
 .mp-sellos { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
 .mp-sellos__texto { margin: 0; font-size: 0.9rem; line-height: 1.4; }
+
+/* Pedido al por mayor */
+.mp-checkout__mayor {
+  font-size: 0.55em;
+  font-weight: 700;
+  color: #7c3aed;
+  white-space: nowrap;
+}

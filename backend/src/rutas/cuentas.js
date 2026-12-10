@@ -139,7 +139,7 @@ module.exports = function registrarRutas(ctx) {
       const token = jwt.sign(
         { id: user.id, email: user.email, rol: user.rol },
         JWT_SECRET,
-        { expiresIn: '8h' }
+        { expiresIn: '30d' }
       );
 
       let negocioInfo = null;

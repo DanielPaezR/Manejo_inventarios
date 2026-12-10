@@ -79,12 +79,16 @@ const TarjetaProducto = ({ producto, cantidad, onAbrir, onCambiar, destacada = f
       </button>
       <div className="mv-card__body" onClick={() => onAbrir(producto)}>
         <h3 className="mv-card__nombre">{producto.nombre}</h3>
+        {producto._presentacion && <p className="mv-card__presentacion">📦 {producto._presentacion}</p>}
         {producto.descripcion && <p className="mv-card__desc">{producto.descripcion}</p>}
       </div>
       <div className="mv-card__pie">
-        <span className="mv-card__precio">{pesos(producto.precio_venta)}</span>
+        <span className="mv-card__precio">
+          {pesos(producto.precio_venta)}
+          {producto._min && <small className="mv-card__min">c/u · mín. {producto._min}</small>}
+        </span>
         {cantidad === 0 ? (
-          <button type="button" className="mv-mas" onClick={() => onCambiar(producto, 1)} disabled={tope <= 0} aria-label={`Agregar ${producto.nombre}`}>+</button>
+          <button type="button" className="mv-mas" onClick={() => onCambiar(producto, 1)} disabled={tope < (producto._min || 1)} aria-label={`Agregar ${producto.nombre}`}>+</button>
         ) : (
           <Stepper cantidad={cantidad} onRestar={() => onCambiar(producto, -1)} onSumar={() => onCambiar(producto, 1)} disabledSumar={cantidad >= tope} />
         )}
@@ -131,7 +135,13 @@ const MenuPublico = () => {
   const navigate = useNavigate();
 
   const [modulo, setModulo] = useState(null);
-  const [productos, setProductos] = useState([]);
+  const [productosTodos, setProductos] = useState([]);
+  // Menú al detal (normal) o al por mayor (para negocios). Se abre directo al
+  // por mayor con ?canal=mayor (el enlace que el negocio manda a mayoristas).
+  const [canal, setCanal] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('canal') === 'mayor' ? 'mayor' : 'detal'; } catch { return 'detal'; }
+  });
+  const [clienteNegocio, setClienteNegocio] = useState('');
   const [promociones, setPromociones] = useState([]);
   const [carritoPromos, setCarritoPromos] = useState({}); // { [promocion_id]: cantidad }
   const [loading, setLoading] = useState(true);
@@ -205,6 +215,36 @@ const MenuPublico = () => {
   }, [modulo]);
 
   // ---------- Datos derivados ----------
+  // Al por mayor solo salen los productos para negocios, con su precio de por
+  // mayor como precio (así toda la vista y los totales usan ese valor) y su
+  // cantidad mínima; al detal, todo lo que no es solo al por mayor.
+  const esMayor = canal === 'mayor' && !!modulo?.mayorista;
+  const productos = useMemo(() => productosTodos
+    .filter(p => (esMayor
+      ? (p.canal === 'mayor' || p.canal === 'ambos') && Number(p.precio_mayor) > 0
+      : (p.canal || 'detal') !== 'mayor'))
+    .map(p => (esMayor
+      ? { ...p, precio_venta: Number(p.precio_mayor), _min: Math.max(1, Number(p.minimo_mayor) || 1), _presentacion: p.presentacion_mayor || null }
+      : p)), [productosTodos, esMayor]);
+  const promocionesVista = esMayor ? [] : promociones;
+
+  const cambiarCanal = (nuevo) => {
+    if (nuevo === canal) return;
+    const hayAlgo = Object.keys(carrito).length > 0 || Object.keys(carritoPromos).length > 0;
+    if (hayAlgo && !window.confirm(nuevo === 'mayor'
+      ? 'Al pasar a precios por mayor se vacía tu pedido actual. ¿Continuar?'
+      : 'Al volver a precios al detal se vacía tu pedido al por mayor. ¿Continuar?')) return;
+    setCarrito({});
+    setCarritoPromos({});
+    setBusqueda('');
+    setCanal(nuevo);
+    try {
+      const url = new URL(window.location.href);
+      if (nuevo === 'mayor') url.searchParams.set('canal', 'mayor'); else url.searchParams.delete('canal');
+      window.history.replaceState(window.history.state, '', url.toString());
+    } catch { /* sin URL */ }
+  };
+
   const categorias = useMemo(() => {
     const mapa = new Map();
     for (const p of productos) {
@@ -233,12 +273,18 @@ const MenuPublico = () => {
   const totalItems = itemsCarrito.reduce((s, i) => s + i.cantidad, 0) + itemsPromos.reduce((s, i) => s + i.cantidad, 0);
   const totalCarrito = itemsCarrito.reduce((s, i) => s + i.cantidad * Number(i.producto.precio_venta), 0)
     + itemsPromos.reduce((s, i) => s + i.cantidad * i.promo.precio, 0);
+  const faltaMinimo = esMayor ? Math.max(0, (modulo.mayorista.pedido_minimo || 0) - totalCarrito) : 0;
 
   // ---------- Carrito ----------
   const cambiarCantidad = (producto, delta) => {
     setCarrito(prev => {
       const actual = prev[producto.id] || 0;
-      const nueva = Math.max(0, Math.min(obtenerTopeCantidad(producto), actual + delta));
+      // Al por mayor: el primer "+" pone la cantidad mínima y bajar de ella lo quita.
+      const minimo = producto._min || 1;
+      let deseada = actual + delta;
+      if (delta > 0 && actual === 0) deseada = Math.max(deseada, minimo);
+      if (delta < 0 && deseada < minimo) deseada = 0;
+      const nueva = Math.max(0, Math.min(obtenerTopeCantidad(producto), deseada));
       if (nueva === 0) {
         const copia = { ...prev };
         delete copia[producto.id];
@@ -300,7 +346,7 @@ const MenuPublico = () => {
 
   const abrirProducto = (producto) => abrirCapa(() => {
     setProductoAbierto(producto);
-    setCantidadFicha(1);
+    setCantidadFicha(producto._min && !carrito[producto.id] ? producto._min : 1);
   });
 
   // ---------- Efectos de scroll ----------
@@ -401,6 +447,7 @@ const MenuPublico = () => {
     if (!mesaNombre.trim()) return setErrorEnvio(`⚠️ ${textos.faltaNombrePedido}`);
     if (!telefono.trim()) return setErrorEnvio('⚠️ Ingresa tu número de teléfono');
     if (itemsCarrito.length === 0 && itemsPromos.length === 0) return setErrorEnvio('⚠️ Agrega al menos un producto');
+    if (esMayor && faltaMinimo > 0) return setErrorEnvio(`⚠️ El pedido mínimo al por mayor es de ${pesos(modulo.mayorista.pedido_minimo)}`);
     if (esDomicilio && !direccionEntrega.trim()) return setErrorEnvio('⚠️ Ingresa la dirección de entrega');
     if (esDomicilio && !ubicacionDomicilio) {
       return setErrorEnvio('⚠️ Marca en el mapa dónde te entregamos (usa tu ubicación o busca la dirección)');
@@ -418,6 +465,8 @@ const MenuPublico = () => {
         direccion_entrega: direccionCompleta,
         lat: esDomicilio ? ubicacionDomicilio.lat : undefined,
         lng: esDomicilio ? ubicacionDomicilio.lng : undefined,
+        canal: esMayor ? 'mayor' : 'detal',
+        cliente_negocio: esMayor ? clienteNegocio.trim() || undefined : undefined,
         items: [
           ...itemsCarrito.map(item => ({ producto_id: item.producto.id, cantidad: item.cantidad })),
           ...itemsPromos.map(item => ({ promocion_id: item.promo.id, cantidad: item.cantidad }))
@@ -530,6 +579,7 @@ const MenuPublico = () => {
             {leerMisPedidos(moduloId).length > 0 && (
               <button type="button" className="mv-chip-hero mv-chip-hero--boton" onClick={() => navigate(`/menu/${moduloId}/mis-pedidos`)}>📦 Mis pedidos</button>
             )}
+            {esMayor && <span className="mv-chip-hero mv-chip-hero--mayor">🏷️ Precios al por mayor</span>}
           </div>
           <button type="button" className="mv-hero__cta" onClick={irAlMenu}>
             Ver el {textos.menu}
@@ -552,10 +602,16 @@ const MenuPublico = () => {
               </button>
             )}
           </label>
+          {modulo?.mayorista && (
+            <div className="mv-canal" role="radiogroup" aria-label="Tipo de precio">
+              <button type="button" role="radio" aria-checked={!esMayor} className={!esMayor ? 'activo' : ''} onClick={() => cambiarCanal('detal')}>Detal</button>
+              <button type="button" role="radio" aria-checked={esMayor} className={esMayor ? 'activo' : ''} onClick={() => cambiarCanal('mayor')}>Por mayor</button>
+            </div>
+          )}
         </div>
         {!buscando && categorias.length > 1 && (
           <div className="mv-chips" ref={chipsRef}>
-            {promociones.length > 0 && (
+            {promocionesVista.length > 0 && (
               <button type="button" className="mv-chip mv-chip--promo" data-activo={categoriaActiva === 'Promociones'} onClick={() => irASeccion('Promociones')}>🔥 Promociones</button>
             )}
             {novedades.length > 0 && (
@@ -572,6 +628,16 @@ const MenuPublico = () => {
 
       {/* ================= Contenido ================= */}
       <main className="mv-contenido">
+        {esMayor && (
+          <div className="mv-mayor-aviso">
+            <strong>🏷️ Estás viendo precios al por mayor</strong>
+            <span>
+              Precio por unidad y cantidad mínima en cada producto.
+              {modulo.mayorista.pedido_minimo > 0 && <> Pedido mínimo: <b>{pesos(modulo.mayorista.pedido_minimo)}</b>.</>}
+            </span>
+            {modulo.mayorista.mensaje && <span>{modulo.mayorista.mensaje}</span>}
+          </div>
+        )}
         {buscando ? (
           <section className="mv-seccion">
             <h2 className="mv-seccion__titulo">
@@ -586,18 +652,18 @@ const MenuPublico = () => {
               </div>
             ) : renderGrid(resultados)}
           </section>
-        ) : cantidadProductos === 0 && promociones.length === 0 ? (
+        ) : cantidadProductos === 0 && promocionesVista.length === 0 ? (
           <div className="mv-vacio">
             <span aria-hidden="true">🧺</span>
             <p>No hay productos disponibles en este momento. Vuelve pronto.</p>
           </div>
         ) : (
           <>
-            {promociones.length > 0 && (
+            {promocionesVista.length > 0 && (
               <section id={idSeccion('Promociones')} data-seccion="Promociones" className="mv-seccion">
                 <h2 className="mv-seccion__titulo">🔥 Promociones <small>Combos a precio especial</small></h2>
                 <div className="mv-grid mv-grid--promos">
-                  {promociones.map(p => (
+                  {promocionesVista.map(p => (
                     <TarjetaPromo key={p.id} promo={p} cantidad={carritoPromos[p.id] || 0} onCambiar={cambiarPromo} />
                   ))}
                 </div>
@@ -667,7 +733,11 @@ const MenuPublico = () => {
             <div className="mv-ficha__info">
               {productoAbierto.categoria_nombre && <span className="mv-ficha__categoria">{productoAbierto.categoria_nombre}</span>}
               <h2>{productoAbierto.nombre}</h2>
-              <span className="mv-ficha__precio">{pesos(productoAbierto.precio_venta)}</span>
+              <span className="mv-ficha__precio">
+                {pesos(productoAbierto.precio_venta)}
+                {productoAbierto._min && <small className="mv-ficha__min"> c/u al por mayor · mínimo {productoAbierto._min} unid.</small>}
+              </span>
+              {productoAbierto._presentacion && <p className="mv-card__presentacion">📦 {productoAbierto._presentacion}</p>}
               {productoAbierto.descripcion && <p>{productoAbierto.descripcion}</p>}
               {!productoAbierto.ignora_stock && productoAbierto.stock_actual <= 3 && (
                 <p className="mv-ficha__aviso">Quedan pocas unidades: {productoAbierto.stock_actual}.</p>
@@ -678,7 +748,7 @@ const MenuPublico = () => {
             </div>
             <div className="mv-ficha__acciones">
               <Stepper grande cantidad={cantidadFicha}
-                onRestar={() => setCantidadFicha(c => Math.max(1, c - 1))}
+                onRestar={() => setCantidadFicha(c => Math.max((carrito[productoAbierto.id] || 0) > 0 ? 1 : (productoAbierto._min || 1), c - 1))}
                 onSumar={() => setCantidadFicha(c => Math.min(obtenerTopeCantidad(productoAbierto) - (carrito[productoAbierto.id] || 0), c + 1))}
                 disabledSumar={cantidadFicha >= obtenerTopeCantidad(productoAbierto) - (carrito[productoAbierto.id] || 0)} />
               <button type="button" className="mv-btn mv-btn--grande" onClick={agregarDesdeFicha}
@@ -706,7 +776,7 @@ const MenuPublico = () => {
             <span className="mv-hoja__agarre" aria-hidden="true" />
             <div className="mv-pedido__cabecera">
               <button type="button" className="mv-atras" onClick={cerrarCapa}><Icono.atras /> Seguir viendo</button>
-              <h2>Tu pedido</h2>
+              <h2>{esMayor ? 'Tu pedido al por mayor' : 'Tu pedido'}</h2>
             </div>
 
             <div className="mv-pedido__scroll">
@@ -759,10 +829,17 @@ const MenuPublico = () => {
               )}
 
               <div className="mv-form">
+                {esMayor && (
+                  <label className="mv-campo">
+                    <span>Nombre de tu negocio <small>(opcional)</small></span>
+                    <input type="text" value={clienteNegocio} onChange={(e) => setClienteNegocio(e.target.value)} maxLength={120}
+                      autoComplete="organization" placeholder="Ej. Tienda Don Pedro" />
+                  </label>
+                )}
                 <label className="mv-campo">
-                  <span>{textos.etiquetaNombrePedido === 'Cliente' ? 'Tu nombre' : 'Mesa o tu nombre'}</span>
+                  <span>{esMayor || textos.etiquetaNombrePedido === 'Cliente' ? 'Tu nombre' : 'Mesa o tu nombre'}</span>
                   <input type="text" value={mesaNombre} onChange={(e) => setMesaNombre(e.target.value)} autoComplete="name"
-                    placeholder={textos.etiquetaNombrePedido === 'Cliente' ? 'Ej. Laura Gómez' : 'Ej. Mesa 4 o Laura'} />
+                    placeholder={esMayor || textos.etiquetaNombrePedido === 'Cliente' ? 'Ej. Laura Gómez' : 'Ej. Mesa 4 o Laura'} />
                 </label>
                 <label className="mv-campo">
                   <span>Celular</span>
@@ -798,7 +875,10 @@ const MenuPublico = () => {
                 <div className="mv-totales__total"><span>Total</span><span>{pesos(totalCarrito + (esDomicilio && modulo?.envio_costo ? modulo.envio_costo : 0))}</span></div>
                 {esDomicilio && modulo?.envio_costo && <small>El negocio confirmará el valor final del domicilio.</small>}
               </div>
-              {modulo?.sellos && (
+              {esMayor && faltaMinimo > 0 && (
+                <p className="mv-mayor-falta">Te faltan <b>{pesos(faltaMinimo)}</b> para el pedido mínimo al por mayor ({pesos(modulo.mayorista.pedido_minimo)}).</p>
+              )}
+              {modulo?.sellos && !esMayor && (
                 <p className="mv-sellos__aviso">
                   🎟️ {totalCarrito >= modulo.sellos.minimo
                     ? <>Este pedido suma <b>1 sello</b> a tu tarjeta (con el celular que escribiste).</>
@@ -809,7 +889,7 @@ const MenuPublico = () => {
 
             <div className="mv-pedido__pie">
               {errorEnvio && <p className="mv-error-envio" role="alert">{errorEnvio}</p>}
-              <button type="button" className="mv-btn mv-btn--grande mv-btn--full" onClick={handleGenerarPedido} disabled={enviando || (itemsCarrito.length === 0 && itemsPromos.length === 0)}>
+              <button type="button" className="mv-btn mv-btn--grande mv-btn--full" onClick={handleGenerarPedido} disabled={enviando || (itemsCarrito.length === 0 && itemsPromos.length === 0) || faltaMinimo > 0}>
                 {enviando ? 'Enviando tu pedido...' : `Enviar pedido · ${pesos(totalCarrito)}`}
               </button>
             </div>

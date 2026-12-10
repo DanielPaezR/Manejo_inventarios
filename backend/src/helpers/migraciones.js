@@ -52,4 +52,19 @@ async function aplicarMigraciones(pool) {
   return { aplicadas };
 }
 
-module.exports = { aplicarMigraciones };
+// Al arrancar la base puede tardar en responder (ej. justo después de un
+// deploy): si la conexión falla, se reintenta hasta 5 veces, 10 s entre cada una.
+async function aplicarMigracionesConReintentos(pool, intentos = 5) {
+  for (let i = 1; i <= intentos; i++) {
+    try {
+      return await aplicarMigraciones(pool);
+    } catch (error) {
+      console.error(`Error aplicando migraciones (intento ${i} de ${intentos}): ${error.message}`);
+      if (i === intentos) throw error;
+      await new Promise(r => setTimeout(r, 10000));
+    }
+  }
+  return { aplicadas: [] };
+}
+
+module.exports = { aplicarMigraciones, aplicarMigracionesConReintentos };
