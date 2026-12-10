@@ -415,3 +415,9 @@
     padding: 8px 10px;
   }
 }
+.reportes-nota {
+  margin: 0 0 12px;
+  font-size: 13px;
+  opacity: 0.8;
+  line-height: 1.4;
+}

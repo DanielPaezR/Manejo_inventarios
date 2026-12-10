@@ -4,6 +4,9 @@ import { tienePermiso } from '../utils/permisos';
 import { useModulo } from '../hooks/useModulo';
 import './Reportes.css';
 
+// Reportes que son una foto del momento (no piden rango de fechas).
+const SIN_FECHAS = ['inventario', 'productos_excel', 'entrega'];
+
 const Reportes = ({ user }) => {
   const { moduloActivo } = useModulo();
   const [tipoReporte, setTipoReporte] = useState('ventas_diarias');
@@ -37,7 +40,7 @@ const Reportes = ({ user }) => {
 
   const handleGenerarReporte = async () => {
     // Validar fechas para reportes que las requieren
-    if (tipoReporte !== 'inventario' && tipoReporte !== 'productos_excel') {
+    if (!SIN_FECHAS.includes(tipoReporte)) {
       if (!fechaInicio || !fechaFin) {
         alert('Selecciona ambas fechas para generar el reporte');
         return;
@@ -104,6 +107,7 @@ const Reportes = ({ user }) => {
               value={tipoReporte} 
               onChange={(e) => setTipoReporte(e.target.value)}
             >
+              <option value="entrega">🤝 Entrega de administración (PDF)</option>
               <option value="ventas_diarias">📊 Ventas Diarias (PDF)</option>
               <option value="ventas_mensual">📈 Reporte Financiero Mensual (PDF)</option>
               <option value="inventario">📦 Reporte de Inventario (PDF)</option>
@@ -112,7 +116,14 @@ const Reportes = ({ user }) => {
             </select>
           </div>
 
-          {tipoReporte !== 'inventario' && tipoReporte !== 'productos_excel' && (
+          {tipoReporte === 'entrega' && (
+            <p className="reportes-nota">
+              La foto del negocio en este momento: mercancía (a costo y a precio de venta), plata por bolsillo, fiados,
+              pedidos y pagos pendientes, y la lista de productos para que quien recibe haga el conteo y firme.
+            </p>
+          )}
+
+          {!SIN_FECHAS.includes(tipoReporte) && (
             <div className="fechas-group">
               <div className="form-group">
                 <label>Fecha de Inicio</label>
@@ -151,6 +162,7 @@ const Reportes = ({ user }) => {
         <div className="info-section">
           <h3>ℹ️ Información</h3>
           <ul>
+            <li><strong>Entrega de administración:</strong> Para entregarle el negocio a otra persona: cuánto hay en mercancía, en plata y en fiados, qué queda pendiente y el conteo con firmas</li>
             <li><strong>Ventas Diarias:</strong> Reporte detallado de ventas por día</li>
             <li><strong>Reporte Financiero:</strong> Análisis mensual con métricas financieras</li>
             <li><strong>Inventario:</strong> Listado completo de productos con stock</li>
