@@ -2,6 +2,8 @@
 // Movidas desde server.js (secciones: RUTAS DE ALERTAS MEJORADAS · RUTAS DE REPORTES).
 // Reciben ctx con lo que server.js prepara (app, pool, middlewares, helpers)
 // y lo que exportan los grupos registrados antes; devuelven lo que otros usan.
+const generarReporteEntrega = require('../reports/reporteEntrega');
+
 module.exports = function registrarRutas(ctx) {
   const {
     authenticateToken, requireAdmin, checkAccess, generarReporteVentasDiarias,
@@ -82,6 +84,9 @@ module.exports = function registrarRutas(ctx) {
           break;
         case 'inventario':
           reporteData = await generarReporteInventario(pool, negocioId, moduloId);
+          break;
+        case 'entrega':
+          reporteData = await generarReporteEntrega(pool, moduloId, req.user.id);
           break;
         case 'productos_excel':
           reporteData = await generarExcelProductos(pool, moduloId);
