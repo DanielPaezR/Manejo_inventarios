@@ -20,7 +20,13 @@ const MisPedidosMenu = () => {
   const [error, setError] = useState('');
 
   const cargar = useCallback(async () => {
-    const tokens = leerMisPedidos(moduloId);
+    // Los pedidos se guardan por el número del módulo; si entraron con el
+    // enlace con nombre (/menu/elixir), se averigua el número primero.
+    let id = moduloId;
+    if (!/^\d+$/.test(moduloId)) {
+      id = await apiPublico.get(`/menu/${moduloId}/id`).then(r => r.data.id).catch(() => moduloId);
+    }
+    const tokens = leerMisPedidos(id);
     if (tokens.length === 0) {
       setPedidos([]);
       return;

@@ -67,7 +67,8 @@ const ConfiguracionNegocio = ({ user }) => {
   const [copiado, setCopiado] = useState(false);
   const [mensaje, setMensaje] = useState('');
 
-  const urlMenu = moduloActivo ? `${window.location.origin}/menu/${moduloActivo.id}` : '';
+  const [slugMenu, setSlugMenu] = useState('');
+  const urlMenu = moduloActivo ? `${window.location.origin}/menu/${slugMenu || moduloActivo.id}` : '';
 
   useEffect(() => {
     if (!moduloActivo || !esAdmin) return;
@@ -78,6 +79,7 @@ const ConfiguracionNegocio = ({ user }) => {
         setNegocioNombre(res.data.negocio_nombre || '');
         setTieneDomicilio(res.data.tiene_domicilio !== false);
         setJuegosActivos(res.data.juegos_activos !== false);
+        setSlugMenu(res.data.slug || '');
         setDireccionTienda(res.data.negocio_direccion || '');
         setTelefonoTienda(res.data.negocio_telefono || '');
         setDatosGuardados({ direccion: res.data.negocio_direccion || '', telefono: res.data.negocio_telefono || '' });

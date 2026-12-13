@@ -104,7 +104,28 @@ const Marketing = ({ user }) => {
   const [dibujando, setDibujando] = useState(false);
   const lienzoRef = useRef(null);
 
-  const urlMenu = moduloActivo ? `${window.location.origin}/menu/${moduloActivo.id}` : '';
+  // Enlace con nombre (/menu/elixir) si ya lo tiene; si no, el del número.
+  const urlMenu = moduloActivo ? `${window.location.origin}/menu/${modulo?.slug || moduloActivo.id}` : '';
+  const puedeCambiarEnlace = user?.rol === 'admin' || user?.rol === 'super_admin';
+  const [editandoEnlace, setEditandoEnlace] = useState(false);
+  const [slugNuevo, setSlugNuevo] = useState('');
+  const [guardandoEnlace, setGuardandoEnlace] = useState(false);
+  const limpiarSlug = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/g, 'n')
+    .replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').slice(0, 40);
+  const guardarEnlace = async () => {
+    const slug = slugNuevo.replace(/^-+|-+$/g, '');
+    try {
+      setGuardandoEnlace(true);
+      const { data } = await api.put(`/modulos/${moduloActivo.id}/portada`, { slug });
+      setModulo(prev => ({ ...prev, slug: data.slug }));
+      setEditandoEnlace(false);
+      avisar('✅ Enlace actualizado');
+    } catch (err) {
+      avisar(`❌ ${err.response?.data?.error || 'No se pudo cambiar el enlace'}`);
+    } finally {
+      setGuardandoEnlace(false);
+    }
+  };
 
   useEffect(() => {
     if (!moduloActivo || !esAdmin) return;
@@ -313,6 +334,30 @@ const Marketing = ({ user }) => {
                 {copiado ? <><Check size={16} /> Copiado</> : <><Copy size={16} /> Copiar</>}
               </button>
             </div>
+            {puedeCambiarEnlace && !editandoEnlace && modulo && (
+              <button type="button" className="conf-link mk-enlace__editar" onClick={() => { setSlugNuevo(modulo.slug || ''); setEditandoEnlace(true); }}>
+                ✏️ Personalizar el enlace
+              </button>
+            )}
+            {editandoEnlace && (
+              <div className="mk-enlace__edicion">
+                <label>
+                  <span>{window.location.host}/menu/</span>
+                  <input type="text" value={slugNuevo} onChange={(e) => setSlugNuevo(limpiarSlug(e.target.value))}
+                    placeholder="nombre-de-tu-negocio" aria-label="Nombre del enlace" autoFocus />
+                </label>
+                <small>
+                  Solo letras sin tildes, números y guiones. Si ya compartiste o imprimiste el enlace con el nombre
+                  anterior, ese dejará de funcionar (los enlaces y QR viejos con número siguen sirviendo).
+                </small>
+                <div className="conf-acciones">
+                  <button type="button" className="conf-btn conf-btn-primario" onClick={guardarEnlace} disabled={guardandoEnlace || slugNuevo.replace(/-/g, '').length < 3}>
+                    {guardandoEnlace ? 'Guardando...' : 'Guardar enlace'}
+                  </button>
+                  <button type="button" className="conf-btn" onClick={() => setEditandoEnlace(false)} disabled={guardandoEnlace}>Cancelar</button>
+                </div>
+              </div>
+            )}
             <div className="conf-acciones">
               <a className="conf-btn" href={urlMenu} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Abrir {textos.menu}</a>
               <button type="button" className="conf-btn" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Mira el ${textos.menu} de ${nombreNegocio} y haz tu pedido aquí: ${urlMenu}`)}`, '_blank')}>

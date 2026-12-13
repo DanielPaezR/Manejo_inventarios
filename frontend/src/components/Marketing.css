@@ -346,3 +346,39 @@
     align-self: center;
   }
 }
+
+/* Personalizar el enlace con nombre */
+.mk-enlace__editar {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.mk-enlace__edicion {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mk-enlace__edicion label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.mk-enlace__edicion label span {
+  opacity: 0.7;
+}
+.mk-enlace__edicion input {
+  flex: 1;
+  min-width: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.mk-enlace__edicion small {
+  font-size: 12px;
+  opacity: 0.7;
+}
