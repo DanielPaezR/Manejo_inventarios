@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { Pool } = require('pg');
 const { JWT_SECRET } = require('../config/jwtSecret');
+const { registrarActividad } = require('../helpers/metricasUso');
 
 // Las sesiones duran 30 días (para no pedir el login a cada rato en el
 // celular). Para que un usuario desactivado no siga entrando con un token
@@ -55,6 +56,7 @@ const authenticateToken = (req, res, next) => {
       return res.status(401).json({ error: 'Tu usuario está desactivado' });
     }
     if (estado.rol) user.rol = estado.rol;
+    registrarActividad(poolAuth, user.id);
     req.user = user;
     next();
   });

@@ -3,7 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ShoppingCart, Package, ChartColumn, FileText, Truck, ClipboardList,
   ReceiptText, Bike, Users, FileSearch, Wallet, Landmark, Building2,
-  CircleHelp, ChevronDown, Menu, KeyRound, LogOut, Store, Check, ClipboardCheck, Settings, Megaphone, Lock
+  CircleHelp, ChevronDown, Menu, KeyRound, LogOut, Store, Check, ClipboardCheck, Settings, Megaphone, Lock, Activity
 } from 'lucide-react';
 import CambiarPassword from './CambiarPassword';
 import { useModulo } from '../hooks/useModulo';
@@ -15,6 +15,7 @@ import './Dashboard.css';
 
 const MENU = {
   super_admin: [
+    { path: '/uso', icon: Activity, label: 'Uso de los negocios' },
     { path: '/negocios', icon: Building2, label: 'Negocios' }
   ],
   // Agrupado por para qué se usa cada cosa: vender, la mercancía, los

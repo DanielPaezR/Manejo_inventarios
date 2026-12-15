@@ -1,0 +1,55 @@
+.uso { padding: 1rem; display: grid; gap: 1.25rem; color: var(--text-default); }
+.uso-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 1rem; }
+.uso-cabecera h1 { margin: 0; font-size: 1.5rem; color: var(--text-strong); }
+.uso-cabecera p { margin: .25rem 0 0; color: var(--text-muted); }
+.uso-periodo, .uso-filtros { display: flex; flex-wrap: wrap; gap: .4rem; }
+.uso-periodo button, .uso-filtros button {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-default);
+  border-radius: 999px; padding: .35rem .85rem; font-size: .85rem; cursor: pointer;
+}
+.uso-periodo button.activo, .uso-filtros button.activo { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.uso-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; }
+.uso-kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1rem; display: grid; gap: .2rem; }
+.uso-kpi small { color: var(--text-muted); font-size: .8rem; }
+.uso-kpi strong { font-size: 1.45rem; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.uso-kpi strong em { font-style: normal; font-size: .95rem; color: var(--text-muted); font-weight: 500; }
+.uso-kpi span { font-size: .78rem; color: var(--text-muted); }
+.uso-kpi.destacado { background: var(--brand-50); border-color: var(--brand-200); }
+.uso-var { font-size: .78rem; font-weight: 600; }
+.uso-var.sube { color: #2f7d4a !important; }
+.uso-var.baja { color: #b3261e !important; }
+.uso-tarjeta { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; display: grid; gap: .9rem; }
+.uso-tarjeta h2 { margin: 0; font-size: 1rem; color: var(--text-strong); }
+.uso-barras { display: flex; align-items: flex-end; gap: 2px; height: 110px; }
+.uso-barra { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.uso-barra span { display: block; width: 100%; min-height: 2px; background: var(--brand); border-radius: 3px 3px 0 0; opacity: .85; }
+.uso-alertas { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.uso-alertas li { border-radius: 12px; padding: .7rem .9rem; border: 1px solid; display: grid; gap: .15rem; }
+.uso-alertas li span { font-size: .82rem; opacity: .85; }
+.uso-alertas li.info { background: #eef4fb; border-color: #cfe0f3; color: #1f3f63; }
+.uso-alertas li.aviso { background: #fdf6e7; border-color: #f0dcaa; color: #6b4a08; }
+.uso-alertas li.mal { background: #fbeceb; border-color: #f1c4c0; color: #7a1e17; }
+.uso-tabla-envoltura { overflow-x: auto; }
+.uso-tabla { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.uso-tabla th { text-align: left; font-size: .75rem; color: var(--text-muted); font-weight: 600; padding: .5rem; border-bottom: 1px solid var(--border); }
+.uso-tabla td { padding: .6rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; font-variant-numeric: tabular-nums; }
+.uso-tabla td small { display: block; color: var(--text-muted); font-size: .78rem; }
+.uso-tabla td small.uso-falta { color: #8a5a00; }
+.uso-estado { display: inline-block; padding: .15rem .6rem; border-radius: 999px; font-size: .78rem; white-space: nowrap; }
+.uso-estado.activo { background: #e3f3e8; color: #22663a; }
+.uso-estado.bajando { background: #fdf1d8; color: #7a5300; }
+.uso-estado.nuevo { background: #e6eefa; color: #24497a; }
+.uso-estado.inactivo { background: #fbe4e2; color: #8a231b; }
+.uso-estado.apagado { background: var(--surface-muted); color: var(--text-muted); }
+.uso-vacio { text-align: center; color: var(--text-muted); }
+.uso-error { color: #8a231b; }
+.uso-cargando { color: var(--text-muted); }
+@media (max-width: 640px) {
+  .uso-kpis { grid-template-columns: 1fr 1fr; }
+  .uso-kpi.destacado { grid-column: 1 / -1; }
+  .uso-tabla thead { display: none; }
+  .uso-tabla tr { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem .75rem; padding: .7rem 0; border-bottom: 1px solid var(--border); }
+  .uso-tabla td { border: 0; padding: .1rem 0; }
+  .uso-tabla td:first-child { grid-column: 1 / -1; }
+  .uso-tabla td:not(:first-child)::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--text-muted); }
+}

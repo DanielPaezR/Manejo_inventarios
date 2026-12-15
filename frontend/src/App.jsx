@@ -7,6 +7,7 @@ import Ventas from './components/Ventas';
 import Productos from './components/Productos';
 import Estadisticas from './components/Estadisticas';
 import Negocios from './components/Negocios';
+import UsoNegocios from './components/UsoNegocios';
 import Reportes from './components/Reportes';
 import Proveedores from './components/Proveedores';
 import Pedidos from './components/Pedidos';
@@ -22,6 +23,7 @@ import Marketing from './components/Marketing';
 import MenuPublico from './components/MenuPublico';
 import MenuPedidoConfirmacion from './components/MenuPedidoConfirmacion';
 import MisPedidosMenu from './components/MisPedidosMenu';
+import MenuPrivacidad from './components/MenuPrivacidad';
 import Juegos from './components/juegos/Juegos';
 import JuegoDomino from './components/juegos/JuegoDomino';
 import MarcoJuego from './components/juegos/MarcoJuego';
@@ -113,6 +115,7 @@ function App() {
             <Route path="/menu/:moduloId" element={<MenuPublico />} />
             <Route path="/menu/:moduloId/pedido/:token" element={<MenuPedidoConfirmacion />} />
             <Route path="/menu/:moduloId/mis-pedidos" element={<MisPedidosMenu />} />
+            <Route path="/menu/:moduloId/privacidad" element={<MenuPrivacidad />} />
             <Route path="/menu/:moduloId/juegos" element={<Juegos />} />
             <Route path="/menu/:moduloId/juegos/domino" element={<JuegoDomino />} />
             <Route path="/menu/:moduloId/juegos/ajedrez" element={<RelojAjedrez />} />
@@ -131,6 +134,7 @@ function App() {
               <Route path="inventario" element={<Inventario user={user} />} />
               <Route path="estadisticas" element={<Estadisticas user={user} />} />
               <Route path="negocios" element={<Negocios user={user} />} />
+              <Route path="uso" element={<UsoNegocios />} />
               <Route index element={<Navigate to="/ventas" />} />
               <Route path="reportes" element={<Reportes user={user} />} />
               <Route path="proveedores" element={<Proveedores user={user} />} />

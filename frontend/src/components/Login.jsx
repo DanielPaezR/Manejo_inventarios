@@ -33,7 +33,7 @@ const Login = ({ onLogin }) => {
         }
 
         if (response.data.user.rol === 'super_admin') {
-          window.location.href = '/negocios';
+          window.location.href = '/uso';
         } else {
           window.location.href = '/ventas';
         }
