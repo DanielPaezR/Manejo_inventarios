@@ -60,7 +60,7 @@ async function resumen(pool, { dias = 30, ahora = new Date() } = {}) {
        (SELECT COALESCE(SUM(v.total), 0) FROM ventas v JOIN modulos m ON m.id = v.modulo_id
           WHERE m.negocio_id = n.id AND COALESCE(v.es_ajuste_manual, false) = false AND v.fecha_venta >= $1) AS vendido,
        (SELECT COUNT(*) FROM pedidos_cliente pc JOIN modulos m ON m.id = pc.modulo_id
-          WHERE m.negocio_id = n.id AND pc.fecha_pedido >= $1)::int AS pedidos_menu
+          WHERE m.negocio_id = n.id AND pc.fecha_creacion >= $1)::int AS pedidos_menu
      FROM negocios n
      ORDER BY n.nombre`,
     [desde]
@@ -73,7 +73,7 @@ async function resumen(pool, { dias = 30, ahora = new Date() } = {}) {
             AND v.fecha_venta >= $1 AND v.fecha_venta < $2)::int AS ventas,
          (SELECT COALESCE(SUM(v.total), 0) FROM ventas v WHERE COALESCE(v.es_ajuste_manual, false) = false
             AND v.fecha_venta >= $1 AND v.fecha_venta < $2) AS vendido,
-         (SELECT COUNT(*) FROM pedidos_cliente pc WHERE pc.fecha_pedido >= $1 AND pc.fecha_pedido < $2)::int AS pedidos,
+         (SELECT COUNT(*) FROM pedidos_cliente pc WHERE pc.fecha_creacion >= $1 AND pc.fecha_creacion < $2)::int AS pedidos,
          (SELECT COUNT(*) FROM usuarios u WHERE u.rol <> 'super_admin' AND u.activo = true
             AND u.ultima_actividad >= $1 AND u.ultima_actividad < $2)::int AS equipo`,
       [a, b]
