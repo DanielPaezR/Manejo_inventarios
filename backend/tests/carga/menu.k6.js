@@ -26,6 +26,11 @@ const tMenu = new Trend('t_menu', true);
 const tPedido = new Trend('t_pedido', true);
 const errores = new Rate('errores');
 const pedidosOk = new Counter('pedidos_ok');
+const pedidosRechazados = new Counter('pedidos_rechazados');
+
+// Cada persona virtual sale con su propia IP (en producción cada celular trae la suya;
+// sin esto el tope de 20 pedidos por IP frenaría la prueba).
+const ipDe = (vu) => `10.${(vu >> 16) & 255}.${(vu >> 8) & 255}.${vu & 255}`;
 
 export const options = {
   scenarios: {
@@ -60,7 +65,8 @@ export function setup() {
 }
 
 export default function ({ productos }) {
-  const r = http.get(`${BASE}/api/menu/${MENU}`, { tags: { paso: 'menu' } });
+  const ip = { 'X-Forwarded-For': ipDe(__VU) };
+  const r = http.get(`${BASE}/api/menu/${MENU}`, { headers: ip, tags: { paso: 'menu' } });
   tMenu.add(r.timings.duration);
   errores.add(!check(r, { 'menu 200': (x) => x.status === 200 }));
   pausa(5, 20); // mira la carta
@@ -72,11 +78,12 @@ export default function ({ productos }) {
     }));
     const p = http.post(
       `${BASE}/api/menu/${MENU}/pedidos`,
-      JSON.stringify({ mesa_nombre: `Prueba Carga ${__VU}-${__ITER}`, items }),
-      { headers: { 'Content-Type': 'application/json' }, tags: { paso: 'pedido' } },
+      JSON.stringify({ mesa_nombre: `Prueba Carga ${__VU}-${__ITER}`, telefono: `300${String(__VU).padStart(7, '0')}`, items }),
+      { headers: { 'Content-Type': 'application/json', ...ip }, tags: { paso: 'pedido' } },
     );
     tPedido.add(p.timings.duration);
-    if (p.status < 300) pedidosOk.add(1);
+    if (p.status === 201) pedidosOk.add(1);
+    else if (p.status < 500) pedidosRechazados.add(1);
     // 400 por stock agotado es una respuesta correcta, no un error del servidor
     errores.add(!check(p, { 'pedido sin error de servidor': (x) => x.status < 500 }));
   }
