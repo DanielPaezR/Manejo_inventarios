@@ -23,6 +23,7 @@ import Marketing from './components/Marketing';
 import MenuPublico from './components/MenuPublico';
 import MenuPedidoConfirmacion from './components/MenuPedidoConfirmacion';
 import MisPedidosMenu from './components/MisPedidosMenu';
+import MenuPrivacidad from './components/MenuPrivacidad';
 import Juegos from './components/juegos/Juegos';
 import JuegoDomino from './components/juegos/JuegoDomino';
 import MarcoJuego from './components/juegos/MarcoJuego';
@@ -114,6 +115,7 @@ function App() {
             <Route path="/menu/:moduloId" element={<MenuPublico />} />
             <Route path="/menu/:moduloId/pedido/:token" element={<MenuPedidoConfirmacion />} />
             <Route path="/menu/:moduloId/mis-pedidos" element={<MisPedidosMenu />} />
+            <Route path="/menu/:moduloId/privacidad" element={<MenuPrivacidad />} />
             <Route path="/menu/:moduloId/juegos" element={<Juegos />} />
             <Route path="/menu/:moduloId/juegos/domino" element={<JuegoDomino />} />
             <Route path="/menu/:moduloId/juegos/ajedrez" element={<RelojAjedrez />} />

@@ -898,6 +898,10 @@ const MenuPublico = () => {
 
             <div className="mv-pedido__pie">
               {errorEnvio && <p className="mv-error-envio" role="alert">{errorEnvio}</p>}
+              <p className="mv-aviso-datos">
+                Al enviar, {nombre || 'el negocio'} usará tus datos para preparar y entregarte el pedido.{' '}
+                <a href={`/menu/${moduloId}/privacidad`} target="_blank" rel="noopener noreferrer">Aviso de privacidad</a>
+              </p>
               <button type="button" className="mv-btn mv-btn--grande mv-btn--full" onClick={handleGenerarPedido} disabled={enviando || (itemsCarrito.length === 0 && itemsPromos.length === 0) || faltaMinimo > 0}>
                 {enviando ? 'Enviando tu pedido...' : `Enviar pedido · ${pesos(totalCarrito)}`}
               </button>

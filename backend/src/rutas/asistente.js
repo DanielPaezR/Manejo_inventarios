@@ -23,8 +23,33 @@ module.exports = function registrarRutas(ctx) {
   const BOT_MAX_HISTORIAL = 10;
   const botUsoPorIp = new Map();
 
+  // Railway agrega la IP real AL FINAL de X-Forwarded-For; la primera la puede
+  // escribir cualquiera, así que tomarla dejaba saltarse los límites por IP.
   const ipCliente = (req) =>
-    (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'desconocida';
+    (req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean).pop() || req.socket.remoteAddress || 'desconocida';
+
+  // Pedidos públicos del menú: tope por IP para que nadie llene de pedidos
+  // falsos la pantalla del negocio. Alto a propósito: en un local con wifi,
+  // muchas mesas salen por la misma IP.
+  const PEDIDOS_LIMITE_POR_IP = 20;
+  const PEDIDOS_VENTANA_MS = 10 * 60 * 1000;
+  const pedidosPorIp = new Map();
+  const pedidoPermitidoParaIp = (ip) => {
+    const ahora = Date.now();
+    const recientes = (pedidosPorIp.get(ip) || []).filter(t => ahora - t < PEDIDOS_VENTANA_MS);
+    if (recientes.length >= PEDIDOS_LIMITE_POR_IP) {
+      pedidosPorIp.set(ip, recientes);
+      return false;
+    }
+    recientes.push(ahora);
+    pedidosPorIp.set(ip, recientes);
+    if (pedidosPorIp.size > 5000) {
+      for (const [clave, marcas] of pedidosPorIp) {
+        if (!marcas.some(t => ahora - t < PEDIDOS_VENTANA_MS)) pedidosPorIp.delete(clave);
+      }
+    }
+    return true;
+  };
 
   const botPermitidoParaIp = (ip) => {
     const ahora = Date.now();
@@ -549,7 +574,12 @@ module.exports = function registrarRutas(ctx) {
     }
   };
 
-  app.post('/api/menu/:moduloId/pedidos', (req, res) => crearPedidoCliente(req, res));
+  app.post('/api/menu/:moduloId/pedidos', (req, res) => {
+    if (!pedidoPermitidoParaIp(ipCliente(req))) {
+      return res.status(429).json({ error: 'Hiciste muchos pedidos seguidos. Espera unos minutos o pídele ayuda al personal.' });
+    }
+    return crearPedidoCliente(req, res);
+  });
 
   // "Registrar pedido" del panel de Pedidos de clientes (admin o trabajador).
   app.post('/api/pedidos-cliente/manual', authenticateToken, checkAccess, (req, res) => {

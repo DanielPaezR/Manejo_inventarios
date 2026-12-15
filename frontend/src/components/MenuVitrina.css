@@ -1669,3 +1669,7 @@
 @media (max-width: 480px) {
   .mv-nav__fila:has(.mv-canal) .mv-nav__nombre { display: none; }
 }
+
+/* Aviso de datos personales encima del botón de enviar pedido */
+.mv-aviso-datos { font-size: 12.5px; line-height: 1.45; opacity: .75; margin: 0 0 10px; }
+.mv-aviso-datos a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
