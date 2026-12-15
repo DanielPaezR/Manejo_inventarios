@@ -7,6 +7,7 @@ import Ventas from './components/Ventas';
 import Productos from './components/Productos';
 import Estadisticas from './components/Estadisticas';
 import Negocios from './components/Negocios';
+import UsoNegocios from './components/UsoNegocios';
 import Reportes from './components/Reportes';
 import Proveedores from './components/Proveedores';
 import Pedidos from './components/Pedidos';
@@ -131,6 +132,7 @@ function App() {
               <Route path="inventario" element={<Inventario user={user} />} />
               <Route path="estadisticas" element={<Estadisticas user={user} />} />
               <Route path="negocios" element={<Negocios user={user} />} />
+              <Route path="uso" element={<UsoNegocios />} />
               <Route index element={<Navigate to="/ventas" />} />
               <Route path="reportes" element={<Reportes user={user} />} />
               <Route path="proveedores" element={<Proveedores user={user} />} />

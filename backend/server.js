@@ -163,6 +163,7 @@ const ctx = {
 app.param('moduloId', slugs.resolverModuloId(pool));
 const GRUPOS_DE_RUTAS = [
   'cuentas',
+  'kyro',
   'negocios',
   'productos',
   'mayorista',
