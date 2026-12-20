@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import api from '../services/api';
 import { textosNegocio, tipoNegocioUsuario } from '../utils/tipoNegocio';
 import { useModulo } from '../hooks/useModulo';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Search, ScanBarcode, RotateCw, Trash2, Plus, Minus, X, ShoppingCart, Link2 } from 'lucide-react';
+import { Search, ScanBarcode, RotateCw, Trash2, Plus, Minus, X, ShoppingCart, Link2, Pencil } from 'lucide-react';
 import Burbuja from './Burbuja';
 import MiDiaVentas from './MiDiaVentas';
 import PrimerosPasos from './PrimerosPasos';
@@ -23,6 +23,16 @@ const clienteVacio = () => ({ nombre: '', documento: '', direccion: '', telefono
 // tienen ignora_stock/stock_actual, sea el original o el snapshot).
 const TOPE_CANTIDAD_SIN_STOCK = 50;
 const obtenerTopeCantidad = (item) => (item.ignora_stock ? TOPE_CANTIDAD_SIN_STOCK : item.stock_actual);
+
+// Una línea del carrito normalmente se identifica por su producto. Cuando a
+// un plato se le anota un cambio ("sin ensalada", "doble arroz") pasa a ser
+// una línea aparte con su propio lineaId, para que 2 platos iguales puedan
+// llevar cambios distintos.
+const claveLinea = (item) => item.lineaId || String(item.producto_id);
+const unidadesDeProducto = (carrito, productoId) =>
+  carrito.reduce((suma, i) => suma + (i.producto_id === productoId ? i.cantidad : 0), 0);
+const unidadesDeCuenta = (cuenta) => cuenta.carrito.reduce((suma, i) => suma + i.cantidad, 0);
+const esMenuODia = (nombre) => /men[uú]|d[ií]a|bandeja/i.test(nombre);
 
 const crearCuentaVacia = (id, nombre) => ({
   id,
@@ -116,6 +126,12 @@ const Ventas = ({ user }) => {
     return inicial[0]?.id || 'cuenta-1';
   });
   const [cuentaEditandoId, setCuentaEditandoId] = useState(null);
+  const [categoriaActiva, setCategoriaActiva] = useState('Todos');
+  // Editor de cambios/adiciones de una línea: solo se abre al tocar ✏️ en
+  // el plato, nunca viene desplegado.
+  const [lineaEditandoId, setLineaEditandoId] = useState(null);
+  const [notaTexto, setNotaTexto] = useState('');
+  const [extraTexto, setExtraTexto] = useState('');
   const [nombreEditando, setNombreEditando] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [loading, setLoading] = useState(false);
@@ -236,11 +252,11 @@ const Ventas = ({ user }) => {
   useEffect(() => {
     const pending = pendingScanRef.current;
     if (!pending) return;
-    const item = carrito.find(i => i.producto_id === pending.id);
-    if (!item) return;
+    const unidades = unidadesDeProducto(carrito, pending.id);
+    if (unidades === 0) return;
 
     pendingScanRef.current = null;
-    setScanToast({ nombre: pending.nombre, cantidad: item.cantidad });
+    setScanToast({ nombre: pending.nombre, cantidad: unidades });
     if (scanToastTimeoutRef.current) clearTimeout(scanToastTimeoutRef.current);
     scanToastTimeoutRef.current = setTimeout(() => setScanToast(null), 1800);
   }, [carrito]);
@@ -541,20 +557,22 @@ const Ventas = ({ user }) => {
     setCuentas(prev => prev.map(c => {
       if (c.id !== cuentaActivaIdRef.current) return c;
 
-      const existe = c.carrito.find(item => item.producto_id === producto.id);
-      if (existe) {
-        if (existe.cantidad >= obtenerTopeCantidad(producto)) {
-          setError(producto.ignora_stock
-            ? `⚠️ Cantidad máxima alcanzada (${TOPE_CANTIDAD_SIN_STOCK} unidades)`
-            : `⚠️ Stock insuficiente. Solo hay ${producto.stock_actual} unidades`);
-          return c;
-        }
+      // El tope cuenta todas las líneas del producto (con y sin cambios).
+      const total = unidadesDeProducto(c.carrito, producto.id);
+      if (total > 0 && total >= obtenerTopeCantidad(producto)) {
+        setError(producto.ignora_stock
+          ? `⚠️ Cantidad máxima alcanzada (${TOPE_CANTIDAD_SIN_STOCK} unidades)`
+          : `⚠️ Stock insuficiente. Solo hay ${producto.stock_actual} unidades`);
+        return c;
+      }
+
+      // Un toque suma a la línea "normal" del plato (sin cambios anotados).
+      const normal = c.carrito.find(item => !item.lineaId && item.producto_id === producto.id);
+      if (normal) {
         return {
           ...c,
           carrito: c.carrito.map(item =>
-            item.producto_id === producto.id
-              ? { ...item, cantidad: item.cantidad + 1 }
-              : item
+            item === normal ? { ...item, cantidad: item.cantidad + 1 } : item
           )
         };
       }
@@ -564,6 +582,7 @@ const Ventas = ({ user }) => {
           producto_id: producto.id,
           nombre: producto.nombre,
           precio_unitario: producto.precio_venta,
+          precio_base: producto.precio_venta,
           cantidad: 1,
           stock_actual: producto.stock_actual,
           stock_minimo: producto.stock_minimo,
@@ -579,26 +598,28 @@ const Ventas = ({ user }) => {
   }, []);
 
   // Eliminar del carrito
-  const eliminarDelCarrito = useCallback((productoId) => {
+  const eliminarDelCarrito = useCallback((clave) => {
     setCuentas(prev => prev.map(c =>
       c.id === cuentaActivaIdRef.current
-        ? { ...c, carrito: c.carrito.filter(item => item.producto_id !== productoId) }
+        ? { ...c, carrito: c.carrito.filter(item => claveLinea(item) !== clave) }
         : c
     ));
+    setLineaEditandoId(actual => (actual === clave ? null : actual));
   }, []);
 
   // Cambiar cantidad
-  const cambiarCantidad = useCallback((productoId, cantidad) => {
+  const cambiarCantidad = useCallback((clave, cantidad) => {
     if (cantidad < 1) {
-      eliminarDelCarrito(productoId);
+      eliminarDelCarrito(clave);
       return;
     }
 
     setCuentas(prev => prev.map(c => {
       if (c.id !== cuentaActivaIdRef.current) return c;
 
-      const producto = c.carrito.find(item => item.producto_id === productoId);
-      if (producto && cantidad > obtenerTopeCantidad(producto)) {
+      const producto = c.carrito.find(item => claveLinea(item) === clave);
+      const enOtrasLineas = producto ? unidadesDeProducto(c.carrito, producto.producto_id) - producto.cantidad : 0;
+      if (producto && enOtrasLineas + cantidad > obtenerTopeCantidad(producto)) {
         setError(producto.ignora_stock
           ? `⚠️ Cantidad máxima alcanzada (${TOPE_CANTIDAD_SIN_STOCK} unidades)`
           : `⚠️ Stock insuficiente. Solo hay ${producto.stock_actual} unidades`);
@@ -607,7 +628,7 @@ const Ventas = ({ user }) => {
       return {
         ...c,
         carrito: c.carrito.map(item =>
-          item.producto_id === productoId
+          claveLinea(item) === clave
             ? { ...item, cantidad }
             : item
         )
@@ -854,6 +875,70 @@ const Ventas = ({ user }) => {
     }
   }, [numeroClienteBusqueda, seleccionarCliente]);
 
+  const abrirEditorLinea = useCallback((item) => {
+    setLineaEditandoId(claveLinea(item));
+    setNotaTexto(item.nota || '');
+    setExtraTexto(item.extra ? String(item.extra) : '');
+  }, []);
+
+  // Guarda el cambio de un plato. Si la línea tiene varias unidades y aún no
+  // tiene cambios, se aparta UNA unidad con la nota; las demás siguen igual.
+  const guardarLinea = useCallback((item) => {
+    const nota = notaTexto.trim().slice(0, 200);
+    const extra = Math.max(0, Math.round(Number(extraTexto) || 0));
+    const base = item.precio_base ?? item.precio_unitario;
+    const clave = claveLinea(item);
+    setCuentas(prev => prev.map(c => {
+      if (c.id !== cuentaActivaIdRef.current) return c;
+      if (item.lineaId) {
+        return {
+          ...c,
+          carrito: c.carrito.map(i => (claveLinea(i) === clave
+            ? { ...i, nota, extra, precio_unitario: Number(base) + extra }
+            : i))
+        };
+      }
+      if (!nota && extra === 0) return c;
+      const conCambios = {
+        ...item,
+        lineaId: `l-${Date.now()}`,
+        cantidad: 1,
+        nota,
+        extra,
+        precio_base: base,
+        precio_unitario: Number(base) + extra
+      };
+      if (item.cantidad > 1) {
+        return {
+          ...c,
+          carrito: [
+            ...c.carrito.map(i => (claveLinea(i) === clave ? { ...i, cantidad: i.cantidad - 1 } : i)),
+            conCambios
+          ]
+        };
+      }
+      return { ...c, carrito: c.carrito.map(i => (claveLinea(i) === clave ? conCambios : i)) };
+    }));
+    setLineaEditandoId(null);
+  }, [notaTexto, extraTexto]);
+
+  // Categorías como atajos: "Menú del día" y "Bandejas" (o similares) van
+  // primero. Si la categoría elegida ya no está en la lista (ej. por una
+  // búsqueda), se muestra todo.
+  const categorias = useMemo(() => {
+    const conteo = new Map();
+    productos.forEach(p => {
+      const nombre = p.categoria_nombre || 'Sin categoría';
+      conteo.set(nombre, (conteo.get(nombre) || 0) + 1);
+    });
+    return [...conteo.entries()].sort((a, b) =>
+      (esMenuODia(a[0]) ? 0 : 1) - (esMenuODia(b[0]) ? 0 : 1) || a[0].localeCompare(b[0], 'es'));
+  }, [productos]);
+  const categoriaEfectiva = categorias.some(([nombre]) => nombre === categoriaActiva) ? categoriaActiva : 'Todos';
+  const productosVisibles = categoriaEfectiva === 'Todos'
+    ? productos
+    : productos.filter(p => (p.categoria_nombre || 'Sin categoría') === categoriaEfectiva);
+
   // Si no hay módulo activo
   if (!moduloActivo) {
     return (
@@ -946,6 +1031,71 @@ const Ventas = ({ user }) => {
         </div>
       )}
 
+      {/* Cuentas (mesas) en simultáneo: arriba y siempre visibles, también en la pestaña Productos del móvil. */}
+      <div className="cuentas-tabs">
+        {cuentas.map(cuenta => (
+          <div
+            key={cuenta.id}
+            className={`cuenta-pill ${cuenta.id === cuentaActivaId ? 'active' : ''}`}
+            onClick={() => setCuentaActivaId(cuenta.id)}
+          >
+            {cuentaEditandoId === cuenta.id ? (
+              <input
+                type="text"
+                value={nombreEditando}
+                autoFocus
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setNombreEditando(e.target.value)}
+                onBlur={() => confirmarRenombreCuenta(cuenta.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') confirmarRenombreCuenta(cuenta.id);
+                  if (e.key === 'Escape') setCuentaEditandoId(null);
+                }}
+                className="cuenta-pill-input"
+              />
+            ) : (
+              <span
+                className="cuenta-pill-nombre"
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  iniciarRenombreCuenta(cuenta);
+                }}
+              >
+                {cuenta.nombre}
+                {cuenta.carrito.length > 0 ? ` (${unidadesDeCuenta(cuenta)})` : ''}
+              </span>
+            )}
+            <button
+              type="button"
+              className="cuenta-pill-editar"
+              onClick={(e) => {
+                e.stopPropagation();
+                iniciarRenombreCuenta(cuenta);
+              }}
+              title="Renombrar"
+            >
+              ✏️
+            </button>
+            {cuentas.length > 1 && (
+              <button
+                type="button"
+                className="cuenta-pill-cerrar"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  cerrarCuenta(cuenta.id);
+                }}
+                title="Cerrar cuenta"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        <button type="button" className="cuenta-pill-nueva" onClick={agregarCuenta}>
+          + Nueva
+        </button>
+      </div>
+
       {/* Pestañas solo visibles en móvil (CSS las oculta en desktop/tablet) */}
       <div className="ventas-mobile-tabs">
         <button
@@ -967,8 +1117,29 @@ const Ventas = ({ user }) => {
         <div className="productos-lista">
           <h3>
             Productos
-            <span className="productos-count">({productos.length})</span>
+            <span className="productos-count">({productosVisibles.length})</span>
           </h3>
+          {categorias.length > 1 && (
+            <div className="categorias-chips" role="tablist" aria-label="Categorías">
+              <button
+                type="button"
+                className={`categoria-chip ${categoriaEfectiva === 'Todos' ? 'active' : ''}`}
+                onClick={() => setCategoriaActiva('Todos')}
+              >
+                Todos
+              </button>
+              {categorias.map(([nombre, cantidad]) => (
+                <button
+                  type="button"
+                  key={nombre}
+                  className={`categoria-chip ${categoriaEfectiva === nombre ? 'active' : ''} ${esMenuODia(nombre) ? 'destacada' : ''}`}
+                  onClick={() => setCategoriaActiva(nombre)}
+                >
+                  {nombre} <small>{cantidad}</small>
+                </button>
+              ))}
+            </div>
+          )}
           {loading ? (
             <div className="loading">Cargando productos...</div>
           ) : productos.length === 0 ? (
@@ -978,7 +1149,7 @@ const Ventas = ({ user }) => {
             </div>
           ) : (
             <div className="productos-grid">
-              {promociones
+              {(categoriaEfectiva === 'Todos' ? promociones : [])
                 .filter(p => !busqueda.trim() || p.nombre.toLowerCase().includes(busqueda.trim().toLowerCase()))
                 .map(p => (
                   <div
@@ -1000,12 +1171,17 @@ const Ventas = ({ user }) => {
                     </button>
                   </div>
                 ))}
-              {productos.map(producto => (
+              {productosVisibles.map(producto => (
                 <div
                   key={producto.id}
-                  className={`producto-card ${!producto.ignora_stock && producto.stock_actual <= 0 ? 'agotado' : ''}`}
+                  className={`producto-card ${!producto.ignora_stock && producto.stock_actual <= 0 ? 'agotado' : ''} ${unidadesDeProducto(carrito, producto.id) > 0 ? 'en-cuenta' : ''}`}
                   onClick={() => agregarAlCarrito(producto)}
                 >
+                  {unidadesDeProducto(carrito, producto.id) > 0 && (
+                    <span className="producto-en-cuenta" aria-label={`${unidadesDeProducto(carrito, producto.id)} en la cuenta`}>
+                      ×{unidadesDeProducto(carrito, producto.id)}
+                    </span>
+                  )}
                   <div className="producto-info">
                     <h4>{producto.nombre}</h4>
                     {producto.modulo_id !== moduloActivo.id && (
@@ -1044,71 +1220,6 @@ const Ventas = ({ user }) => {
             Carrito
             <span className="carrito-count">({carrito.length} items)</span>
           </h3>
-
-          {/* Cuentas (mesas/personas) en simultáneo */}
-          <div className="cuentas-tabs">
-            {cuentas.map(cuenta => (
-              <div
-                key={cuenta.id}
-                className={`cuenta-pill ${cuenta.id === cuentaActivaId ? 'active' : ''}`}
-                onClick={() => setCuentaActivaId(cuenta.id)}
-              >
-                {cuentaEditandoId === cuenta.id ? (
-                  <input
-                    type="text"
-                    value={nombreEditando}
-                    autoFocus
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => setNombreEditando(e.target.value)}
-                    onBlur={() => confirmarRenombreCuenta(cuenta.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') confirmarRenombreCuenta(cuenta.id);
-                      if (e.key === 'Escape') setCuentaEditandoId(null);
-                    }}
-                    className="cuenta-pill-input"
-                  />
-                ) : (
-                  <span
-                    className="cuenta-pill-nombre"
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      iniciarRenombreCuenta(cuenta);
-                    }}
-                  >
-                    {cuenta.nombre}
-                    {cuenta.carrito.length > 0 ? ` (${cuenta.carrito.length})` : ''}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="cuenta-pill-editar"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    iniciarRenombreCuenta(cuenta);
-                  }}
-                  title="Renombrar"
-                >
-                  ✏️
-                </button>
-                {cuentas.length > 1 && (
-                  <button
-                    type="button"
-                    className="cuenta-pill-cerrar"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      cerrarCuenta(cuenta.id);
-                    }}
-                    title="Cerrar cuenta"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            ))}
-            <button type="button" className="cuenta-pill-nueva" onClick={agregarCuenta}>
-              + Nueva
-            </button>
-          </div>
 
           {/* Datos del cliente */}
           <div className="cliente-form">
@@ -1209,10 +1320,48 @@ const Ventas = ({ user }) => {
               </div>
             ) : (
               carrito.map(item => (
-                <div key={item.producto_id} className="carrito-item">
+                <div key={claveLinea(item)} className="carrito-item">
                   <div className="item-info">
                     <span className="item-nombre">{item.nombre}</span>
                     <span className="item-precio">{pesos(item.precio_unitario)}</span>
+                    {item.nota && (
+                      <span className="item-nota">📝 {item.nota}{item.extra > 0 ? ` (+${pesos(item.extra)})` : ''}</span>
+                    )}
+                    {lineaEditandoId === claveLinea(item) && (
+                      <div className="linea-editor">
+                        <input
+                          type="text"
+                          autoFocus
+                          maxLength={200}
+                          placeholder="Ej: sin ensalada, doble arroz"
+                          value={notaTexto}
+                          onChange={(e) => setNotaTexto(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); guardarLinea(item); }
+                            if (e.key === 'Escape') setLineaEditandoId(null);
+                          }}
+                        />
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          placeholder="Valor extra (opcional)"
+                          value={extraTexto}
+                          onChange={(e) => setExtraTexto(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); guardarLinea(item); }
+                            if (e.key === 'Escape') setLineaEditandoId(null);
+                          }}
+                        />
+                        {!item.lineaId && item.cantidad > 1 && (
+                          <small>Se aplica a 1 de los {item.cantidad}; los demás quedan igual.</small>
+                        )}
+                        <div className="linea-editor__acciones">
+                          <button type="button" className="linea-editor__guardar" onClick={() => guardarLinea(item)}>Listo</button>
+                          <button type="button" onClick={() => setLineaEditandoId(null)}>Cancelar</button>
+                        </div>
+                      </div>
+                    )}
                     {!item.ignora_stock && item.stock_actual - item.cantidad <= Math.max(item.stock_minimo || 0, 2) && (
                       <Burbuja compacta tono="ojo" icono="📦">
                         {item.stock_actual - item.cantidad <= 0
@@ -1223,7 +1372,7 @@ const Ventas = ({ user }) => {
                   </div>
                   <div className="item-controls">
                     <button 
-                      onClick={() => cambiarCantidad(item.producto_id, item.cantidad - 1)}
+                      onClick={() => cambiarCantidad(claveLinea(item), item.cantidad - 1)}
                       className="btn-cantidad"
                       aria-label="Restar uno"
                     >
@@ -1231,15 +1380,25 @@ const Ventas = ({ user }) => {
                     </button>
                     <span className="item-cantidad">{item.cantidad}</span>
                     <button
-                      onClick={() => cambiarCantidad(item.producto_id, item.cantidad + 1)}
+                      onClick={() => cambiarCantidad(claveLinea(item), item.cantidad + 1)}
                       className="btn-cantidad"
                       disabled={item.cantidad >= obtenerTopeCantidad(item)}
                       aria-label="Sumar uno"
                     >
                       <Plus size={14} />
                     </button>
+                    {!item.es_promocion && (
+                      <button
+                        onClick={() => abrirEditorLinea(item)}
+                        className="btn-nota"
+                        title="Cambios o adiciones"
+                        aria-label={`Cambios o adiciones de ${item.nombre}`}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    )}
                     <button
-                      onClick={() => eliminarDelCarrito(item.producto_id)}
+                      onClick={() => eliminarDelCarrito(claveLinea(item))}
                       className="btn-eliminar"
                       title="Eliminar del carrito"
                     >
