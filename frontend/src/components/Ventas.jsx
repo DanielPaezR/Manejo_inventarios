@@ -132,6 +132,10 @@ const Ventas = ({ user }) => {
   const [lineaEditandoId, setLineaEditandoId] = useState(null);
   const [notaTexto, setNotaTexto] = useState('');
   const [extraTexto, setExtraTexto] = useState('');
+  // Adiciones: productos de la categoría "Adiciones". Van colapsadas dentro
+  // del editor del plato y solo se despliegan si las piden.
+  const [adicionesCatalogo, setAdicionesCatalogo] = useState([]);
+  const [adicionesSel, setAdicionesSel] = useState([]);
   const [nombreEditando, setNombreEditando] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [loading, setLoading] = useState(false);
@@ -342,6 +346,7 @@ const Ventas = ({ user }) => {
       const response = await api.get('/productos');
       if (requestId !== productosRequestIdRef.current) return;
       setProductos(response.data);
+      setAdicionesCatalogo(response.data.filter(p => /adici/i.test(p.categoria_nombre || '') && (p.ignora_stock || p.stock_actual > 0)));
     } catch (error) {
       if (requestId !== productosRequestIdRef.current) return;
       console.error('Error cargando productos:', error);
@@ -879,13 +884,17 @@ const Ventas = ({ user }) => {
     setLineaEditandoId(claveLinea(item));
     setNotaTexto(item.nota || '');
     setExtraTexto(item.extra ? String(item.extra) : '');
+    setAdicionesSel([]);
   }, []);
 
   // Guarda el cambio de un plato. Si la línea tiene varias unidades y aún no
   // tiene cambios, se aparta UNA unidad con la nota; las demás siguen igual.
   const guardarLinea = useCallback((item) => {
-    const nota = notaTexto.trim().slice(0, 200);
-    const extra = Math.max(0, Math.round(Number(extraTexto) || 0));
+    // La nota junta lo escrito a mano con las adiciones elegidas, y el valor
+    // extra suma lo escrito a mano con el precio de esas adiciones.
+    const nota = [notaTexto.trim(), ...adicionesSel.map(a => `+ ${a.nombre}`)].filter(Boolean).join(', ').slice(0, 200);
+    const extra = Math.max(0, Math.round(Number(extraTexto) || 0))
+      + adicionesSel.reduce((suma, a) => suma + Number(a.precio_venta || 0), 0);
     const base = item.precio_base ?? item.precio_unitario;
     const clave = claveLinea(item);
     setCuentas(prev => prev.map(c => {
@@ -920,7 +929,7 @@ const Ventas = ({ user }) => {
       return { ...c, carrito: c.carrito.map(i => (claveLinea(i) === clave ? conCambios : i)) };
     }));
     setLineaEditandoId(null);
-  }, [notaTexto, extraTexto]);
+  }, [notaTexto, extraTexto, adicionesSel]);
 
   // Categorías como atajos: "Menú del día" y "Bandejas" (o similares) van
   // primero. Si la categoría elegida ya no está en la lista (ej. por una
@@ -1353,6 +1362,26 @@ const Ventas = ({ user }) => {
                             if (e.key === 'Escape') setLineaEditandoId(null);
                           }}
                         />
+                        {adicionesCatalogo.length > 0 && (
+                          <details className="linea-editor__adiciones">
+                            <summary>➕ Adiciones{adicionesSel.length > 0 ? ` (${adicionesSel.length})` : ''}</summary>
+                            <div className="linea-editor__lista">
+                              {adicionesCatalogo.map(a => {
+                                const activa = adicionesSel.some(x => x.id === a.id);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={a.id}
+                                    className={`adicion-chip ${activa ? 'activa' : ''}`}
+                                    onClick={() => setAdicionesSel(prev => (activa ? prev.filter(x => x.id !== a.id) : [...prev, a]))}
+                                  >
+                                    {a.nombre} <small>{pesos(a.precio_venta)}</small>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </details>
+                        )}
                         {!item.lineaId && item.cantidad > 1 && (
                           <small>Se aplica a 1 de los {item.cantidad}; los demás quedan igual.</small>
                         )}
